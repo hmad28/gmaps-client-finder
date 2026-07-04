@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GMaps Client Finder</title>
+    <style>
+        :root{
+            --paper:#f6f3ee;
+            --panel:#fffdf8;
+            --ink:#17201b;
+            --muted:#6c756f;
+            --line:#ddd6cb;
+            --soft:#ece5da;
+            --green:#0f7a55;
+            --green-ink:#06442f;
+            --blue:#2457a6;
+            --amber:#b46a00;
+            --red:#b93838;
+            --shadow:0 20px 50px rgba(34,29,20,.10);
+        }
+        *{box-sizing:border-box}
+        body{margin:0;min-height:100vh;background:linear-gradient(180deg,#fbfaf7 0%,var(--paper) 62%,#eee7dc 100%);color:var(--ink);font-family:"Segoe UI",Candara,Calibri,sans-serif}
+        button,input,select,textarea{font:inherit}
+        button{cursor:pointer}
+        .app{max-width:1520px;margin:0 auto;padding:22px}
+        .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:10px 0 22px;border-bottom:1px solid var(--line)}
+        .brand-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+        h1{margin:4px 0 0;font-size:30px;line-height:1.05;letter-spacing:0;font-weight:800}
+        .subhead{margin:6px 0 0;color:var(--muted);font-size:14px}
+        .run-status{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;white-space:nowrap}
+        .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(15,122,85,.12)}
+        .workspace{display:grid;grid-template-columns:minmax(0,1fr) 342px;gap:18px;margin-top:18px;align-items:start}
+        .panel{background:rgba(255,253,248,.92);border:1px solid var(--line);box-shadow:var(--shadow)}
+        .search-panel{padding:18px}
+        .panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
+        .panel-title{margin:0;font-size:16px;font-weight:800}
+        .panel-caption{margin-top:3px;color:var(--muted);font-size:12px}
+        .mode-tabs{display:inline-flex;border:1px solid var(--line);background:var(--soft);padding:3px;gap:3px}
+        .mode-tabs button{border:0;background:transparent;color:var(--muted);padding:7px 10px;font-size:12px;font-weight:800}
+        .mode-tabs button.active{background:var(--panel);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.06)}
+        .single-row{display:grid;grid-template-columns:minmax(220px,1fr) 120px 132px;gap:10px}
+        .bulk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+        .field{display:flex;flex-direction:column;gap:6px}
+        label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800}
+        input,select,textarea{width:100%;border:1px solid var(--line);background:#fffaf2;color:var(--ink);outline:none;padding:10px 12px;font-size:14px}
+        textarea{min-height:118px;resize:vertical;line-height:1.42}
+        input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(15,122,85,.12)}
+        .actions-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+        .btn{border:1px solid transparent;padding:10px 14px;font-weight:800;font-size:13px;min-height:40px}
+        .btn-primary{background:var(--green);color:#fff}
+        .btn-primary:hover{background:var(--green-ink)}
+        .btn-secondary{background:#fffaf2;border-color:var(--line);color:var(--ink)}
+        .btn-secondary:hover{border-color:var(--green);color:var(--green-ink)}
+        .btn:disabled{opacity:.48;cursor:not-allowed}
+        .status-line{font-size:12px;color:var(--muted)}
+        .side{display:flex;flex-direction:column;gap:12px}
+        .metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+        .metric{background:var(--panel);border:1px solid var(--line);padding:14px}
+        .metric .num{font-size:26px;font-weight:900;line-height:1;color:var(--ink)}
+        .metric .num.green{color:var(--green)}
+        .metric .num.amber{color:var(--amber)}
+        .metric .label{margin-top:6px;font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+        .history{padding:15px}
+        .history h3{margin:0 0 10px;font-size:14px}
+        #historyList{max-height:360px;overflow:auto}
+        .history-item{display:grid;grid-template-columns:1fr auto;gap:10px;padding:9px 0;border-top:1px solid var(--soft);font-size:12px}
+        .history-item:first-child{border-top:0}
+        .history-q{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .history-count{color:var(--blue);font-weight:800}
+        .filters{display:grid;grid-template-columns:160px minmax(220px,1fr) 170px auto;gap:10px;margin:18px 0 12px;align-items:center}
+        .count-badge{background:#e8efe8;color:var(--green-ink);border:1px solid #cadccf;padding:9px 12px;font-size:12px;font-weight:900;text-align:center}
+        .table-wrap{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);overflow:auto}
+        table{width:100%;border-collapse:collapse;min-width:1040px}
+        th{position:sticky;top:0;background:#efe8dc;border-bottom:1px solid var(--line);color:#655f56;text-align:left;padding:11px 13px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;z-index:1}
+        td{padding:13px;border-bottom:1px solid #eee7dc;vertical-align:middle;font-size:13px}
+        tbody tr:hover{background:#fff8ec}
+        tbody tr.contacted{opacity:.62}
+        .biz-name{font-size:14px;font-weight:850;color:var(--ink)}
+        .biz-cat{margin-top:3px;color:var(--muted);font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .rating{display:flex;flex-direction:column;gap:3px;white-space:nowrap}
+        .stars{color:var(--amber);font-size:12px;letter-spacing:0}
+        .count{color:var(--muted);font-size:12px}
+        .score-pill{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:28px;background:#17201b;color:#fff;font-weight:900;font-size:12px}
+        .phone-cell{font-family:Consolas,"Courier New",monospace;color:#39423d;white-space:nowrap}
+        .biz-addr{max-width:250px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .status-select{background:#fffaf2;border:1px solid var(--line);color:var(--ink);padding:7px 8px;font-size:12px;min-width:132px}
+        .row-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}
+        .link-btn,.mini-btn{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:7px 9px;border:1px solid var(--line);background:#fffaf2;color:var(--ink);font-size:12px;font-weight:850;text-decoration:none}
+        .link-wa{background:#e8f5ed;border-color:#bddcc7;color:#0b6f46}
+        .link-btn:hover,.mini-btn:hover{border-color:var(--green)}
+        .contacted-btn.done{background:var(--green);border-color:var(--green);color:#fff}
+        .empty{padding:60px 20px;text-align:center;color:var(--muted)}
+        .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:5px}
+        .pagination{display:flex;justify-content:center;align-items:center;gap:10px;padding:16px}
+        .pagination button{background:var(--panel);border:1px solid var(--line);padding:8px 12px;color:var(--ink);font-weight:800}
+        .pagination button:disabled{opacity:.35;cursor:not-allowed}
+        .page-info{color:var(--muted);font-size:13px}
+        .toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:12px 16px;font-size:13px;box-shadow:0 18px 40px rgba(0,0,0,.22);transform:translateY(90px);opacity:0;transition:.25s;z-index:30}
+        .toast.show{transform:translateY(0);opacity:1}
+        .toast.success{border-left:5px solid var(--green)}
+        .toast.error{border-left:5px solid var(--red)}
+        .loading-overlay{display:none;position:fixed;inset:0;background:rgba(23,32,27,.22);backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;padding:18px}
+        .loading-overlay.active{display:flex}
+        .progress-card{width:min(620px,100%);background:var(--panel);border:1px solid var(--line);box-shadow:0 28px 80px rgba(23,32,27,.24)}
+        .progress-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:18px 18px 14px;border-bottom:1px solid var(--line)}
+        .progress-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--green);font-weight:900}
+        .progress-title{margin-top:4px;font-size:18px;font-weight:900}
+        .progress-subtitle{margin-top:4px;color:var(--muted);font-size:13px;line-height:1.4}
+        .elapsed-box{min-width:86px;text-align:right}
+        .elapsed-time{font-family:Consolas,"Courier New",monospace;font-size:22px;font-weight:900;color:var(--ink)}
+        .elapsed-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:900}
+        .progress-body{padding:16px 18px 18px}
+        .pulse-line{height:6px;background:#e6ded1;overflow:hidden;margin-bottom:14px}
+        .pulse-line span{display:block;width:38%;height:100%;background:var(--green);animation:pulseSlide 1.4s ease-in-out infinite}
+        .progress-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+        .progress-step{border:1px solid var(--line);background:#fffaf2;padding:9px 8px;color:var(--muted);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
+        .progress-step.active{border-color:#9fc8ad;background:#eaf4ed;color:var(--green-ink)}
+        .progress-log{background:#171f1a;color:#dce8df;min-height:156px;max-height:230px;overflow:auto;padding:12px;font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.55}
+        .progress-log div{padding:2px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+        .progress-note{margin-top:10px;color:var(--muted);font-size:12px;line-height:1.45}
+        @keyframes pulseSlide{0%{transform:translateX(-110%)}50%{transform:translateX(90%)}100%{transform:translateX(280%)}}
+        @media(max-width:980px){
+            .workspace{grid-template-columns:1fr}
+            .single-row,.bulk-grid,.filters{grid-template-columns:1fr}
+            .topbar{align-items:flex-start;flex-direction:column}
+            .app{padding:14px}
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="topbar">
+            <div>
+                <div class="brand-kicker">Local Prospecting Console</div>
+                <h1>GMaps Client Finder</h1>
+                <p class="subhead">Cari, prioritaskan, dan follow up bisnis lokal tanpa website.</p>
+            </div>
+            <div class="run-status"><span class="dot"></span><span>Local server aktif</span></div>
+        </header>
+
+        <section class="workspace">
+            <div class="panel search-panel">
+                <div class="panel-head">
+                    <div>
+                        <h2 class="panel-title">Akuisisi Prospek</h2>
+                        <div class="panel-caption">Gunakan query tunggal untuk riset cepat, atau bulk wilayah untuk deep scan.</div>
+                    </div>
+                    <div class="mode-tabs">
+                        <button class="active" type="button" id="singleTab" onclick="setMode('single')">Single</button>
+                        <button type="button" id="bulkTab" onclick="setMode('bulk')">Bulk</button>
+                    </div>
+                </div>
+
+                <div id="singleMode">
+                    <div class="single-row">
+                        <div class="field">
+                            <label for="searchQuery">Query Google Maps</label>
+                            <input type="text" id="searchQuery" placeholder="dokter gigi di bekasi" />
+                        </div>
+                        <div class="field">
+                            <label for="maxResults">Limit</label>
+                            <select id="maxResults">
+                                <option value="30">30 hasil</option>
+                                <option value="50" selected>50 hasil</option>
+                                <option value="100">100 hasil</option>
+                                <option value="200">200 hasil</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>&nbsp;</label>
+                            <button class="btn btn-primary" id="searchBtn" onclick="startSearch()">Jalankan</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="bulkMode" style="display:none">
+                    <div class="bulk-grid">
+                        <div class="field">
+                            <label for="bulkNiches">Niche per baris</label>
+                            <textarea id="bulkNiches" placeholder="dokter gigi&#10;klinik kecantikan&#10;bengkel mobil"></textarea>
+                        </div>
+                        <div class="field">
+                            <label for="bulkLocations">Area per baris</label>
+                            <textarea id="bulkLocations" placeholder="Lebak Bulus&#10;Pondok Labu&#10;Cikini"></textarea>
+                        </div>
+                    </div>
+                    <div class="actions-row">
+                        <button class="btn btn-primary" id="bulkBtn" onclick="startBulkSearch()">Jalankan Bulk Scan</button>
+                        <button class="btn btn-secondary" type="button" onclick="fillJakartaSample()">Isi Contoh Jakarta</button>
+                    </div>
+                </div>
+
+                <div class="actions-row">
+                    <span class="status-line" id="searchStatus">Siap mencari prospek baru.</span>
+                </div>
+            </div>
+
+            <aside class="side">
+                <div class="metric-grid">
+                    <div class="metric"><div class="num" id="statTotal">0</div><div class="label">Total</div></div>
+                    <div class="metric"><div class="num amber" id="statNotContacted">0</div><div class="label">Belum Follow Up</div></div>
+                    <div class="metric"><div class="num green" id="statContacted">0</div><div class="label">Sudah Kontak</div></div>
+                    <div class="metric"><div class="num" id="statSearches">0</div><div class="label">Run</div></div>
+                </div>
+                <div class="panel history">
+                    <h3>Riwayat Scan</h3>
+                    <div id="historyList"><div class="status-line">Belum ada pencarian.</div></div>
+                </div>
+            </aside>
+        </section>
+
+        <section class="filters">
+            <select id="filterContacted" onchange="loadProspects()">
+                <option value="all">Semua follow up</option>
+                <option value="no">Belum dihubungi</option>
+                <option value="yes">Sudah dihubungi</option>
+            </select>
+            <input type="text" id="filterSearch" placeholder="Cari nama, alamat, kategori..." oninput="debounceSearch()" />
+            <select id="sortBy" onchange="loadProspects()">
+                <option value="score">Skor prospek</option>
+                <option value="newest">Terbaru</option>
+                <option value="rating">Rating tertinggi</option>
+                <option value="reviews">Ulasan terbanyak</option>
+            </select>
+            <span class="count-badge" id="resultCount">0 prospek</span>
+        </section>
+
+        <section class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Bisnis</th>
+                        <th>Rating</th>
+                        <th>Skor</th>
+                        <th>Telepon</th>
+                        <th>Pipeline</th>
+                        <th>Alamat</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="prospectTable">
+                    <tr><td colspan="7"><div class="empty"><strong>Belum ada prospek</strong>Jalankan pencarian tunggal atau bulk scan wilayah.</div></td></tr>
+                </tbody>
+            </table>
+            <div class="pagination" id="pagination"></div>
+        </section>
+    </div>
+
+    <div class="loading-overlay" id="loading">
+        <div class="progress-card">
+            <div class="progress-head">
+                <div>
+                    <div class="progress-kicker">Scraper sedang berjalan</div>
+                    <div class="progress-title" id="progressTitle">Mengambil data Google Maps</div>
+                    <div class="progress-subtitle" id="progressSubtitle">Browser otomatis sedang membuka Maps dan membaca kartu bisnis.</div>
+                </div>
+                <div class="elapsed-box">
+                    <div class="elapsed-time" id="progressElapsed">00:00</div>
+                    <div class="elapsed-label">elapsed</div>
+                </div>
+            </div>
+            <div class="progress-body">
+                <div class="pulse-line"><span></span></div>
+                <div class="progress-steps">
+                    <div class="progress-step active" id="stepLaunch">Launch</div>
+                    <div class="progress-step" id="stepMaps">Maps</div>
+                    <div class="progress-step" id="stepExtract">Extract</div>
+                    <div class="progress-step" id="stepSave">Save</div>
+                </div>
+                <div class="progress-log" id="progressLog"></div>
+                <div class="progress-note">Proses bisa lebih lama kalau Google Maps lambat, query terlalu luas, atau banyak hasil yang harus dilewati karena sudah punya website.</div>
+            </div>
+        </div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let currentPage = 1;
+        let debounceTimer = null;
+        let currentProspects = [];
+        let progressTimer = null;
+        let progressStartedAt = 0;
+        let progressHeartbeat = 0;
+        const ADMIN_TOKEN = {{ admin_token|tojson }};
+
+        function adminFetch(url, options = {}) {
+            const headers = { ...(options.headers || {}), 'X-Admin-Token': ADMIN_TOKEN };
+            return fetch(url, { ...options, headers });
+        }
+
+        function setMode(mode) {
+            document.getElementById('singleMode').style.display = mode === 'single' ? 'block' : 'none';
+            document.getElementById('bulkMode').style.display = mode === 'bulk' ? 'block' : 'none';
+            document.getElementById('singleTab').classList.toggle('active', mode === 'single');
+            document.getElementById('bulkTab').classList.toggle('active', mode === 'bulk');
+        }
+
+        function debounceSearch() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => { currentPage = 1; loadProspects(); }, 350);
+        }
+
+        function startProgress({ title, subtitle, logs }) {
+            progressStartedAt = Date.now();
+            progressHeartbeat = 0;
+            document.getElementById('progressTitle').textContent = title;
+            document.getElementById('progressSubtitle').textContent = subtitle;
+            document.getElementById('progressLog').innerHTML = '';
+            setProgressStep('stepLaunch');
+            (logs || []).forEach(addProgressLog);
+            document.getElementById('loading').classList.add('active');
+            updateElapsed();
+            clearInterval(progressTimer);
+            progressTimer = setInterval(() => {
+                updateElapsed();
+                progressHeartbeat += 1;
+                if (progressHeartbeat === 2) setProgressStep('stepMaps');
+                if (progressHeartbeat === 5) setProgressStep('stepExtract');
+                if (progressHeartbeat % 4 === 0) {
+                    addProgressLog('Masih berjalan. Menunggu Google Maps mengembalikan hasil...');
+                }
+            }, 1000);
+        }
+
+        function finishProgress(message) {
+            addProgressLog(message || 'Selesai.');
+            setProgressStep('stepSave');
+            clearInterval(progressTimer);
+            progressTimer = null;
+            setTimeout(() => document.getElementById('loading').classList.remove('active'), 450);
+        }
+
+        function failProgress(message) {
+            addProgressLog(message || 'Proses gagal.');
+            clearInterval(progressTimer);
+            progressTimer = null;
+            setTimeout(() => document.getElementById('loading').classList.remove('active'), 800);
+        }
+
+        function updateElapsed() {
+            const seconds = Math.floor((Date.now() - progressStartedAt) / 1000);
+            const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+            const ss = String(seconds % 60).padStart(2, '0');
+            document.getElementById('progressElapsed').textContent = `${mm}:${ss}`;
+        }
+
+        function addProgressLog(message) {
+            const log = document.getElementById('progressLog');
+            const row = document.createElement('div');
+            const now = new Date().toLocaleTimeString('id-ID', { hour12: false });
+            row.textContent = `[${now}] ${message}`;
+            log.appendChild(row);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function setProgressStep(activeId) {
+            ['stepLaunch', 'stepMaps', 'stepExtract', 'stepSave'].forEach(id => {
+                document.getElementById(id).classList.toggle('active', id === activeId);
+            });
+        }
+
+        async function startSearch() {
+            const query = document.getElementById('searchQuery').value.trim();
+            if (!query) return showToast('Isi query pencarian dulu', 'error');
+            const maxResults = document.getElementById('maxResults').value;
+            const btn = document.getElementById('searchBtn');
+            const status = document.getElementById('searchStatus');
+            btn.disabled = true;
+            status.textContent = 'Sedang mencari di Google Maps...';
+            startProgress({
+                title: 'Single scan berjalan',
+                subtitle: query,
+                logs: [
+                    `Query diterima: ${query}`,
+                    `Limit hasil: ${maxResults}`,
+                    'Membuka Chromium headless dan Google Maps search.'
+                ]
+            });
+            try {
+                const resp = await adminFetch(`/api/search?query=${encodeURIComponent(query)}&max_results=${maxResults}`, { method: 'POST' });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || data.error || 'Pencarian gagal');
+                finishProgress(`Selesai. ${data.new_prospects} prospek baru disimpan dari ${data.total_scraped} hasil.`);
+                status.textContent = `${data.new_prospects} prospek baru dari ${data.total_scraped} hasil.`;
+                showToast(`${data.new_prospects} prospek baru ditambahkan`, 'success');
+                currentPage = 1;
+                await Promise.all([loadProspects(), loadStats(), loadHistory()]);
+            } catch (err) {
+                failProgress(`Error: ${err.message}`);
+                status.textContent = 'Error: ' + err.message;
+                showToast('Gagal melakukan pencarian', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function startBulkSearch() {
+            const niches = linesFrom('bulkNiches');
+            const locations = linesFrom('bulkLocations');
+            if (!niches.length || !locations.length) return showToast('Isi niche dan area dulu', 'error');
+            const maxResults = Math.min(Number(document.getElementById('maxResults').value), 100);
+            const btn = document.getElementById('bulkBtn');
+            const status = document.getElementById('searchStatus');
+            btn.disabled = true;
+            status.textContent = `Menjalankan ${niches.length * locations.length} query wilayah...`;
+            startProgress({
+                title: 'Bulk scan berjalan',
+                subtitle: `${niches.length} niche x ${locations.length} area = ${niches.length * locations.length} query`,
+                logs: [
+                    `Niche: ${niches.slice(0, 4).join(', ')}${niches.length > 4 ? ', ...' : ''}`,
+                    `Area: ${locations.slice(0, 5).join(', ')}${locations.length > 5 ? ', ...' : ''}`,
+                    `Limit per query: ${maxResults}`,
+                    'Request bulk dikirim ke backend. Query diproses berurutan.'
+                ]
+            });
+            try {
+                const resp = await adminFetch('/api/search/bulk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ niches, locations, max_results_per_query: maxResults })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || data.error || 'Pencarian massal gagal');
+                const errors = data.summary.filter(item => item.status === 'error').length;
+                finishProgress(`Selesai. ${data.new_prospects} prospek baru dari ${data.queries.length} query${errors ? `, ${errors} query gagal` : ''}.`);
+                status.textContent = `${data.new_prospects} prospek baru dari ${data.queries.length} query${errors ? `, ${errors} gagal` : ''}.`;
+                showToast(`${data.new_prospects} prospek baru ditambahkan`, 'success');
+                currentPage = 1;
+                await Promise.all([loadProspects(), loadStats(), loadHistory()]);
+            } catch (err) {
+                failProgress(`Error: ${err.message}`);
+                status.textContent = 'Error: ' + err.message;
+                showToast('Gagal melakukan bulk scan', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function loadProspects() {
+            const contacted = document.getElementById('filterContacted').value;
+            const search = document.getElementById('filterSearch').value;
+            const sort = document.getElementById('sortBy').value;
+            try {
+                const resp = await fetch(`/api/prospects?contacted=${contacted}&search=${encodeURIComponent(search)}&sort=${sort}&page=${currentPage}&per_page=20`);
+                const data = await resp.json();
+                renderTable(data.items);
+                renderPagination(data.total, data.page, data.per_page);
+                document.getElementById('resultCount').textContent = `${data.total} prospek`;
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function renderTable(items) {
+            const tbody = document.getElementById('prospectTable');
+            currentProspects = items || [];
+            if (!items || items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7"><div class="empty"><strong>Belum ada data</strong>Prospek yang cocok akan muncul di sini.</div></td></tr>';
+                return;
+            }
+            tbody.innerHTML = items.map(p => {
+                const stars = p.rating ? '★'.repeat(Math.round(p.rating)) + '☆'.repeat(5 - Math.round(p.rating)) : '-';
+                const reviews = p.reviews ? `(${p.reviews.toLocaleString('id-ID')})` : '';
+                const waLink = safeUrl(p.wa_link, ['https://wa.me/']);
+                const mapsLink = safeUrl(p.maps_url, ['https://www.google.com/maps', 'https://maps.google.com/']);
+                const rowClass = p.contacted ? 'contacted' : '';
+                const contactClass = p.contacted ? 'done' : '';
+                const contactLabel = p.contacted ? 'Done' : 'Mark';
+                return `<tr class="${rowClass}">
+                    <td><div class="biz-name">${esc(p.name)}</div><div class="biz-cat">${esc(p.category || p.search_query || '')}</div></td>
+                    <td><div class="rating"><span class="stars">${stars}</span><span class="count">${p.rating || '-'} ${reviews}</span></div></td>
+                    <td><span class="score-pill">${Number(p.score || 0)}</span></td>
+                    <td class="phone-cell">${esc(p.phone || '-')}</td>
+                    <td>${statusSelect(p)}</td>
+                    <td><div class="biz-addr" title="${esc(p.address || '')}">${esc(p.address || '-')}</div></td>
+                    <td><div class="row-actions">
+                        <a href="${esc(waLink)}" target="_blank" rel="noopener noreferrer" class="link-btn link-wa">WA</a>
+                        <a href="${esc(mapsLink)}" target="_blank" rel="noopener noreferrer" class="link-btn">Maps</a>
+                        <button class="mini-btn" onclick="copyWaTemplate(${p.id})">Copy</button>
+                        <button class="mini-btn contacted-btn ${contactClass}" onclick="toggleContacted(${p.id})">${contactLabel}</button>
+                    </div></td>
+                </tr>`;
+            }).join('');
+        }
+
+        function statusSelect(p) {
+            const statuses = [
+                ['new', 'Baru'],
+                ['qualified', 'Qualified'],
+                ['first_contact', 'Kontak 1'],
+                ['audit_sent', 'Audit dikirim'],
+                ['call_scheduled', 'Call'],
+                ['proposal_sent', 'Proposal'],
+                ['won', 'Won'],
+                ['lost', 'Lost']
+            ];
+            return `<select class="status-select" onchange="updateOutreach(${p.id}, this.value)">
+                ${statuses.map(([value, label]) => `<option value="${value}" ${p.outreach_status === value ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>`;
+        }
+
+        function renderPagination(total, page, perPage) {
+            const div = document.getElementById('pagination');
+            const totalPages = Math.ceil(total / perPage);
+            if (totalPages <= 1) { div.innerHTML = ''; return; }
+            div.innerHTML = `<button ${page <= 1 ? 'disabled' : ''} onclick="goPage(${page - 1})">Prev</button>
+                <span class="page-info">Hal ${page} dari ${totalPages}</span>
+                <button ${page >= totalPages ? 'disabled' : ''} onclick="goPage(${page + 1})">Next</button>`;
+        }
+
+        function goPage(page) {
+            currentPage = page;
+            loadProspects();
+        }
+
+        async function toggleContacted(id) {
+            try {
+                await adminFetch(`/api/prospects/${id}/contacted`, { method: 'PUT' });
+                await Promise.all([loadProspects(), loadStats()]);
+            } catch (err) {
+                showToast('Gagal update status', 'error');
+            }
+        }
+
+        async function updateOutreach(id, outreachStatus) {
+            try {
+                const resp = await adminFetch(`/api/prospects/${id}/outreach`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ outreach_status: outreachStatus })
+                });
+                if (!resp.ok) throw new Error('update failed');
+                showToast('Pipeline diperbarui', 'success');
+                await loadProspects();
+            } catch (err) {
+                showToast('Gagal update pipeline', 'error');
+            }
+        }
+
+        async function copyWaTemplate(id) {
+            const p = currentProspects.find(item => item.id === id);
+            if (!p) return;
+            const area = areaFromAddress(p.address || p.search_query || '');
+            const msg = `Selamat pagi/siang Bapak/Ibu Pemilik ${p.name},\n\nSalam hangat, perkenalkan kami dari tim optimasi digital lokal. Kami baru saja meninjau profil Google Maps Anda di wilayah ${area} dan melihat reputasi bisnis Anda cukup kuat dari ulasan pelanggan.\n\nKami mengidentifikasi peluang agar usaha Anda mendapat lebih banyak kunjungan dari Google Search melalui website resmi yang terhubung dengan profil bisnis. Kami sudah menyiapkan video analisis singkat sekitar 90 detik yang menunjukkan peluang tersebut.\n\nApakah Bapak/Ibu berkenan jika kami kirimkan video analisis gratis tersebut di chat ini?\n\nKonsultasi awal ini bersifat edukatif tanpa komitmen biaya apa pun.`;
+            try {
+                await navigator.clipboard.writeText(msg);
+                showToast('Template WhatsApp disalin', 'success');
+            } catch (err) {
+                showToast('Browser tidak mengizinkan clipboard', 'error');
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const resp = await fetch('/api/stats');
+                const data = await resp.json();
+                document.getElementById('statTotal').textContent = data.total;
+                document.getElementById('statContacted').textContent = data.contacted;
+                document.getElementById('statNotContacted').textContent = data.not_contacted;
+                document.getElementById('statSearches').textContent = data.searches;
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadHistory() {
+            try {
+                const resp = await fetch('/api/history');
+                const data = await resp.json();
+                const div = document.getElementById('historyList');
+                if (!data.items || data.items.length === 0) {
+                    div.innerHTML = '<div class="status-line">Belum ada pencarian.</div>';
+                    return;
+                }
+                div.innerHTML = data.items.map(h =>
+                    `<div class="history-item"><span class="history-q">${esc(h.query)}</span><span class="history-count">${h.results_count}</span></div>`
+                ).join('');
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function fillJakartaSample() {
+            document.getElementById('bulkNiches').value = 'dokter gigi\nklinik kecantikan\nbengkel mobil';
+            document.getElementById('bulkLocations').value = 'Lebak Bulus\nPondok Labu\nCikini\nGondangdia\nPluit';
+        }
+
+        function esc(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function safeUrl(value, prefixes) {
+            if (!value || typeof value !== 'string') return '#';
+            return prefixes.some(prefix => value.startsWith(prefix)) ? value : '#';
+        }
+
+        function linesFrom(id) {
+            return document.getElementById(id).value.split('\n').map(line => line.trim()).filter(Boolean);
+        }
+
+        function areaFromAddress(value) {
+            const parts = value.split(',').map(part => part.trim()).filter(Boolean);
+            return parts.slice(0, 2).join(', ') || 'area sekitar';
+        }
+
+        function showToast(msg, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        document.getElementById('searchQuery').addEventListener('keydown', e => {
+            if (e.key === 'Enter') startSearch();
+        });
+        loadProspects();
+        loadStats();
+        loadHistory();
+    </script>
+</body>
+</html>
