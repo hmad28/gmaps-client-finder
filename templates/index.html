@@ -1,625 +1,201 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GMaps Client Finder</title>
-    <style>
-        :root{
-            --paper:#f6f3ee;
-            --panel:#fffdf8;
-            --ink:#17201b;
-            --muted:#6c756f;
-            --line:#ddd6cb;
-            --soft:#ece5da;
-            --green:#0f7a55;
-            --green-ink:#06442f;
-            --blue:#2457a6;
-            --amber:#b46a00;
-            --red:#b93838;
-            --shadow:0 20px 50px rgba(34,29,20,.10);
-        }
-        *{box-sizing:border-box}
-        body{margin:0;min-height:100vh;background:linear-gradient(180deg,#fbfaf7 0%,var(--paper) 62%,#eee7dc 100%);color:var(--ink);font-family:"Segoe UI",Candara,Calibri,sans-serif}
-        button,input,select,textarea{font:inherit}
-        button{cursor:pointer}
-        .app{max-width:1520px;margin:0 auto;padding:22px}
-        .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:10px 0 22px;border-bottom:1px solid var(--line)}
-        .brand-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
-        h1{margin:4px 0 0;font-size:30px;line-height:1.05;letter-spacing:0;font-weight:800}
-        .subhead{margin:6px 0 0;color:var(--muted);font-size:14px}
-        .run-status{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;white-space:nowrap}
-        .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(15,122,85,.12)}
-        .workspace{display:grid;grid-template-columns:minmax(0,1fr) 342px;gap:18px;margin-top:18px;align-items:start}
-        .panel{background:rgba(255,253,248,.92);border:1px solid var(--line);box-shadow:var(--shadow)}
-        .search-panel{padding:18px}
-        .panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
-        .panel-title{margin:0;font-size:16px;font-weight:800}
-        .panel-caption{margin-top:3px;color:var(--muted);font-size:12px}
-        .mode-tabs{display:inline-flex;border:1px solid var(--line);background:var(--soft);padding:3px;gap:3px}
-        .mode-tabs button{border:0;background:transparent;color:var(--muted);padding:7px 10px;font-size:12px;font-weight:800}
-        .mode-tabs button.active{background:var(--panel);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.06)}
-        .single-row{display:grid;grid-template-columns:minmax(220px,1fr) 120px 132px;gap:10px}
-        .bulk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-        .field{display:flex;flex-direction:column;gap:6px}
-        label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800}
-        input,select,textarea{width:100%;border:1px solid var(--line);background:#fffaf2;color:var(--ink);outline:none;padding:10px 12px;font-size:14px}
-        textarea{min-height:118px;resize:vertical;line-height:1.42}
-        input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(15,122,85,.12)}
-        .actions-row{display:flex;align-items:center;gap:10px;margin-top:12px}
-        .btn{border:1px solid transparent;padding:10px 14px;font-weight:800;font-size:13px;min-height:40px}
-        .btn-primary{background:var(--green);color:#fff}
-        .btn-primary:hover{background:var(--green-ink)}
-        .btn-secondary{background:#fffaf2;border-color:var(--line);color:var(--ink)}
-        .btn-secondary:hover{border-color:var(--green);color:var(--green-ink)}
-        .btn:disabled{opacity:.48;cursor:not-allowed}
-        .status-line{font-size:12px;color:var(--muted)}
-        .side{display:flex;flex-direction:column;gap:12px}
-        .metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-        .metric{background:var(--panel);border:1px solid var(--line);padding:14px}
-        .metric .num{font-size:26px;font-weight:900;line-height:1;color:var(--ink)}
-        .metric .num.green{color:var(--green)}
-        .metric .num.amber{color:var(--amber)}
-        .metric .label{margin-top:6px;font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.08em}
-        .history{padding:15px}
-        .history h3{margin:0 0 10px;font-size:14px}
-        #historyList{max-height:360px;overflow:auto}
-        .history-item{display:grid;grid-template-columns:1fr auto;gap:10px;padding:9px 0;border-top:1px solid var(--soft);font-size:12px}
-        .history-item:first-child{border-top:0}
-        .history-q{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .history-count{color:var(--blue);font-weight:800}
-        .filters{display:grid;grid-template-columns:160px minmax(220px,1fr) 170px auto;gap:10px;margin:18px 0 12px;align-items:center}
-        .count-badge{background:#e8efe8;color:var(--green-ink);border:1px solid #cadccf;padding:9px 12px;font-size:12px;font-weight:900;text-align:center}
-        .table-wrap{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);overflow:auto}
-        table{width:100%;border-collapse:collapse;min-width:1040px}
-        th{position:sticky;top:0;background:#efe8dc;border-bottom:1px solid var(--line);color:#655f56;text-align:left;padding:11px 13px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;z-index:1}
-        td{padding:13px;border-bottom:1px solid #eee7dc;vertical-align:middle;font-size:13px}
-        tbody tr:hover{background:#fff8ec}
-        tbody tr.contacted{opacity:.62}
-        .biz-name{font-size:14px;font-weight:850;color:var(--ink)}
-        .biz-cat{margin-top:3px;color:var(--muted);font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .rating{display:flex;flex-direction:column;gap:3px;white-space:nowrap}
-        .stars{color:var(--amber);font-size:12px;letter-spacing:0}
-        .count{color:var(--muted);font-size:12px}
-        .score-pill{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:28px;background:#17201b;color:#fff;font-weight:900;font-size:12px}
-        .phone-cell{font-family:Consolas,"Courier New",monospace;color:#39423d;white-space:nowrap}
-        .biz-addr{max-width:250px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .status-select{background:#fffaf2;border:1px solid var(--line);color:var(--ink);padding:7px 8px;font-size:12px;min-width:132px}
-        .row-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}
-        .link-btn,.mini-btn{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:7px 9px;border:1px solid var(--line);background:#fffaf2;color:var(--ink);font-size:12px;font-weight:850;text-decoration:none}
-        .link-wa{background:#e8f5ed;border-color:#bddcc7;color:#0b6f46}
-        .link-btn:hover,.mini-btn:hover{border-color:var(--green)}
-        .contacted-btn.done{background:var(--green);border-color:var(--green);color:#fff}
-        .empty{padding:60px 20px;text-align:center;color:var(--muted)}
-        .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:5px}
-        .pagination{display:flex;justify-content:center;align-items:center;gap:10px;padding:16px}
-        .pagination button{background:var(--panel);border:1px solid var(--line);padding:8px 12px;color:var(--ink);font-weight:800}
-        .pagination button:disabled{opacity:.35;cursor:not-allowed}
-        .page-info{color:var(--muted);font-size:13px}
-        .toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:12px 16px;font-size:13px;box-shadow:0 18px 40px rgba(0,0,0,.22);transform:translateY(90px);opacity:0;transition:.25s;z-index:30}
-        .toast.show{transform:translateY(0);opacity:1}
-        .toast.success{border-left:5px solid var(--green)}
-        .toast.error{border-left:5px solid var(--red)}
-        .loading-overlay{display:none;position:fixed;inset:0;background:rgba(23,32,27,.22);backdrop-filter:blur(4px);z-index:20;align-items:center;justify-content:center;padding:18px}
-        .loading-overlay.active{display:flex}
-        .progress-card{width:min(620px,100%);background:var(--panel);border:1px solid var(--line);box-shadow:0 28px 80px rgba(23,32,27,.24)}
-        .progress-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:18px 18px 14px;border-bottom:1px solid var(--line)}
-        .progress-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--green);font-weight:900}
-        .progress-title{margin-top:4px;font-size:18px;font-weight:900}
-        .progress-subtitle{margin-top:4px;color:var(--muted);font-size:13px;line-height:1.4}
-        .elapsed-box{min-width:86px;text-align:right}
-        .elapsed-time{font-family:Consolas,"Courier New",monospace;font-size:22px;font-weight:900;color:var(--ink)}
-        .elapsed-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:900}
-        .progress-body{padding:16px 18px 18px}
-        .pulse-line{height:6px;background:#e6ded1;overflow:hidden;margin-bottom:14px}
-        .pulse-line span{display:block;width:38%;height:100%;background:var(--green);animation:pulseSlide 1.4s ease-in-out infinite}
-        .progress-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
-        .progress-step{border:1px solid var(--line);background:#fffaf2;padding:9px 8px;color:var(--muted);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
-        .progress-step.active{border-color:#9fc8ad;background:#eaf4ed;color:var(--green-ink)}
-        .progress-log{background:#171f1a;color:#dce8df;min-height:156px;max-height:230px;overflow:auto;padding:12px;font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.55}
-        .progress-log div{padding:2px 0;border-bottom:1px solid rgba(255,255,255,.05)}
-        .progress-note{margin-top:10px;color:var(--muted);font-size:12px;line-height:1.45}
-        @keyframes pulseSlide{0%{transform:translateX(-110%)}50%{transform:translateX(90%)}100%{transform:translateX(280%)}}
-        @media(max-width:980px){
-            .workspace{grid-template-columns:1fr}
-            .single-row,.bulk-grid,.filters{grid-template-columns:1fr}
-            .topbar{align-items:flex-start;flex-direction:column}
-            .app{padding:14px}
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Dashboard lokal untuk menemukan dan mengelola prospek bisnis dari Google Maps.">
+  <meta name="theme-color" content="#465fff">
+  <title>GMaps Client Finder</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/dashboard.css">
 </head>
 <body>
-    <div class="app">
-        <header class="topbar">
-            <div>
-                <div class="brand-kicker">Local Prospecting Console</div>
-                <h1>GMaps Client Finder</h1>
-                <p class="subhead">Cari, prioritaskan, dan follow up bisnis lokal tanpa website.</p>
-            </div>
-            <div class="run-status"><span class="dot"></span><span>Local server aktif</span></div>
-        </header>
+  <a class="skip-link" href="#mainContent">Lewati ke konten utama</a>
+  <div class="app-shell">
+    <div class="mobile-overlay" id="mobileOverlay" hidden></div>
 
-        <section class="workspace">
-            <div class="panel search-panel">
-                <div class="panel-head">
-                    <div>
-                        <h2 class="panel-title">Akuisisi Prospek</h2>
-                        <div class="panel-caption">Gunakan query tunggal untuk riset cepat, atau bulk wilayah untuk deep scan.</div>
-                    </div>
-                    <div class="mode-tabs">
-                        <button class="active" type="button" id="singleTab" onclick="setMode('single')">Single</button>
-                        <button type="button" id="bulkTab" onclick="setMode('bulk')">Bulk</button>
-                    </div>
-                </div>
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+      <a class="brand" href="#overview" aria-label="GMaps Client Finder">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2.75a7.25 7.25 0 0 0-7.25 7.25c0 5.55 6.45 10.72 6.72 10.94a.84.84 0 0 0 1.06 0c.27-.22 6.72-5.39 6.72-10.94A7.25 7.25 0 0 0 12 2.75Zm0 10.1A2.85 2.85 0 1 1 12 7a2.85 2.85 0 0 1 0 5.7Z"/></svg>
+        </span>
+        <span><strong>Lead<span>Maps</span></strong><small>Local prospect desk</small></span>
+      </a>
 
-                <div id="singleMode">
-                    <div class="single-row">
-                        <div class="field">
-                            <label for="searchQuery">Query Google Maps</label>
-                            <input type="text" id="searchQuery" placeholder="dokter gigi di bekasi" />
-                        </div>
-                        <div class="field">
-                            <label for="maxResults">Limit</label>
-                            <select id="maxResults">
-                                <option value="30">30 hasil</option>
-                                <option value="50" selected>50 hasil</option>
-                                <option value="100">100 hasil</option>
-                                <option value="200">200 hasil</option>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label>&nbsp;</label>
-                            <button class="btn btn-primary" id="searchBtn" onclick="startSearch()">Jalankan</button>
-                        </div>
-                    </div>
-                </div>
+      <nav class="sidebar-nav">
+        <p class="nav-label">Workspace</p>
+        <a class="nav-item active" href="#overview" data-section="overview">
+          <svg viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z"/></svg><span>Ringkasan</span>
+        </a>
+        <a class="nav-item" href="#scanner" data-section="scanner">
+          <svg viewBox="0 0 24 24"><path d="M9.5 4a5.5 5.5 0 1 0 3.98 9.3L19.18 19 20 18.18l-5.7-5.7A5.5 5.5 0 0 0 9.5 4Zm0 1.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg><span>Cari prospek</span>
+        </a>
+        <a class="nav-item" href="#crosscheck" data-section="crosscheck">
+          <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5.05 3.41 9.77 8 11 4.59-1.23 8-5.95 8-11V5l-8-3Zm0 2.15L18 6.4V11c0 3.92-2.5 7.7-6 8.85C8.5 18.7 6 14.92 6 11V6.4l6-2.25Zm-1 3.1v3.5H7.5v2H11v3.5h2v-3.5h3.5v-2H13v-3.5h-2Z"/></svg><span>Crosscheck digital</span>
+        </a>
+        <a class="nav-item" href="#prospects" data-section="prospects">
+          <svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 1c-2.67 0-8 1.34-8 4v3h14v-3c0-2.66-3.33-4-6-4ZM8 14c-3.11 0-6 1.57-6 4v2h4v-3c0-1.1.45-2.04 1.2-2.82L8 14Z"/></svg><span>Database prospek</span><b id="navTotal">0</b>
+        </a>
+        <a class="nav-item" href="#history" data-section="history">
+          <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 8.95 10h-2.02A7 7 0 1 1 17 7.1L14 10h7V3l-2.58 2.58A8.95 8.95 0 0 0 12 3Zm-1 4v6l5 3 .75-1.23L12.5 12.2V7H11Z"/></svg><span>Riwayat pencarian</span>
+        </a>
+      </nav>
 
-                <div id="bulkMode" style="display:none">
-                    <div class="bulk-grid">
-                        <div class="field">
-                            <label for="bulkNiches">Niche per baris</label>
-                            <textarea id="bulkNiches" placeholder="dokter gigi&#10;klinik kecantikan&#10;bengkel mobil"></textarea>
-                        </div>
-                        <div class="field">
-                            <label for="bulkLocations">Area per baris</label>
-                            <textarea id="bulkLocations" placeholder="Lebak Bulus&#10;Pondok Labu&#10;Cikini"></textarea>
-                        </div>
-                    </div>
-                    <div class="actions-row">
-                        <button class="btn btn-primary" id="bulkBtn" onclick="startBulkSearch()">Jalankan Bulk Scan</button>
-                        <button class="btn btn-secondary" type="button" onclick="fillJakartaSample()">Isi Contoh Jakarta</button>
-                    </div>
-                </div>
-
-                <div class="actions-row">
-                    <span class="status-line" id="searchStatus">Siap mencari prospek baru.</span>
-                </div>
-            </div>
-
-            <aside class="side">
-                <div class="metric-grid">
-                    <div class="metric"><div class="num" id="statTotal">0</div><div class="label">Total</div></div>
-                    <div class="metric"><div class="num amber" id="statNotContacted">0</div><div class="label">Belum Follow Up</div></div>
-                    <div class="metric"><div class="num green" id="statContacted">0</div><div class="label">Sudah Kontak</div></div>
-                    <div class="metric"><div class="num" id="statSearches">0</div><div class="label">Run</div></div>
-                </div>
-                <div class="panel history">
-                    <h3>Riwayat Scan</h3>
-                    <div id="historyList"><div class="status-line">Belum ada pencarian.</div></div>
-                </div>
-            </aside>
-        </section>
-
-        <section class="filters">
-            <select id="filterContacted" onchange="loadProspects()">
-                <option value="all">Semua follow up</option>
-                <option value="no">Belum dihubungi</option>
-                <option value="yes">Sudah dihubungi</option>
-            </select>
-            <input type="text" id="filterSearch" placeholder="Cari nama, alamat, kategori..." oninput="debounceSearch()" />
-            <select id="sortBy" onchange="loadProspects()">
-                <option value="score">Skor prospek</option>
-                <option value="newest">Terbaru</option>
-                <option value="rating">Rating tertinggi</option>
-                <option value="reviews">Ulasan terbanyak</option>
-            </select>
-            <span class="count-badge" id="resultCount">0 prospek</span>
-        </section>
-
-        <section class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Bisnis</th>
-                        <th>Rating</th>
-                        <th>Skor</th>
-                        <th>Telepon</th>
-                        <th>Pipeline</th>
-                        <th>Alamat</th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody id="prospectTable">
-                    <tr><td colspan="7"><div class="empty"><strong>Belum ada prospek</strong>Jalankan pencarian tunggal atau bulk scan wilayah.</div></td></tr>
-                </tbody>
-            </table>
-            <div class="pagination" id="pagination"></div>
-        </section>
-    </div>
-
-    <div class="loading-overlay" id="loading">
-        <div class="progress-card">
-            <div class="progress-head">
-                <div>
-                    <div class="progress-kicker">Scraper sedang berjalan</div>
-                    <div class="progress-title" id="progressTitle">Mengambil data Google Maps</div>
-                    <div class="progress-subtitle" id="progressSubtitle">Browser otomatis sedang membuka Maps dan membaca kartu bisnis.</div>
-                </div>
-                <div class="elapsed-box">
-                    <div class="elapsed-time" id="progressElapsed">00:00</div>
-                    <div class="elapsed-label">elapsed</div>
-                </div>
-            </div>
-            <div class="progress-body">
-                <div class="pulse-line"><span></span></div>
-                <div class="progress-steps">
-                    <div class="progress-step active" id="stepLaunch">Launch</div>
-                    <div class="progress-step" id="stepMaps">Maps</div>
-                    <div class="progress-step" id="stepExtract">Extract</div>
-                    <div class="progress-step" id="stepSave">Save</div>
-                </div>
-                <div class="progress-log" id="progressLog"></div>
-                <div class="progress-note">Proses bisa lebih lama kalau Google Maps lambat, query terlalu luas, atau banyak hasil yang harus dilewati karena sudah punya website.</div>
-            </div>
+      <div class="sidebar-foot">
+        <div class="local-card">
+          <span class="local-icon"><svg viewBox="0 0 24 24"><path d="M6 3h12v4H6V3Zm-2 6h16v12H4V9Zm3 3v2h10v-2H7Zm0 4v2h6v-2H7Z"/></svg></span>
+          <div><strong>Database lokal</strong><small>Data tersimpan di data.db</small></div>
+          <i title="Aktif"></i>
         </div>
+        <p>GMaps Client Finder <span>v2.0</span></p>
+      </div>
+    </aside>
+
+    <div class="page-area">
+      <header class="topbar">
+        <button class="icon-button menu-button" id="menuButton" aria-label="Buka menu">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16v2H4V7Zm0 8h16v2H4v-2Z"/></svg>
+        </button>
+        <div class="global-search">
+          <svg viewBox="0 0 24 24"><path d="m20.7 19.3-5.1-5.1a7 7 0 1 0-1.4 1.4l5.1 5.1 1.4-1.4ZM5 10a5 5 0 1 1 10 0 5 5 0 0 1-10 0Z"/></svg>
+          <input id="globalSearch" type="search" placeholder="Cari nama, kategori, atau alamat..." autocomplete="off">
+          <kbd>Ctrl K</kbd>
+        </div>
+        <div class="top-actions">
+          <button class="icon-button" id="themeButton" aria-label="Ganti tema">
+            <svg class="sun-icon" viewBox="0 0 24 24"><path d="M11 2h2v3h-2V2Zm0 17h2v3h-2v-3ZM2 11h3v2H2v-2Zm17 0h3v2h-3v-2ZM4.93 3.51l2.12 2.12-1.42 1.42-2.12-2.12 1.42-1.42Zm12.02 12.02 2.12 2.12-1.42 1.42-2.12-2.12 1.42-1.42ZM18.36 3.51l1.42 1.42-2.12 2.12-1.42-1.42 2.12-2.12ZM6.34 15.53l1.42 1.42-2.12 2.12-1.42-1.42 2.12-2.12ZM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
+          </button>
+          <span class="db-health"><i></i><span>SQLite aktif</span></span>
+          <a class="quick-scan" href="#scanner"><svg viewBox="0 0 24 24"><path d="M11 4h2v16h-2V4ZM4 11h16v2H4v-2Z"/></svg>Scan baru</a>
+        </div>
+      </header>
+
+      <main id="mainContent">
+        <section class="page-heading" id="overview">
+          <div><p class="eyebrow"><span></span>Dashboard prospek</p><h1>Temukan bisnis. Kelola follow-up.</h1><p>Semua hasil scan tersimpan di database lokal dan tetap ada saat pencarian berikutnya dijalankan.</p></div>
+          <div class="heading-meta"><span id="todayLabel"></span><small>Pembaruan otomatis</small></div>
+        </section>
+
+        <section class="metric-grid" aria-label="Statistik prospek">
+          <article class="metric-card"><div class="metric-icon blue"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 1c-2.67 0-8 1.34-8 4v3h6v-3c0-1.43.72-2.5 1.8-3.26A7.93 7.93 0 0 0 16 13ZM8 14c-3.11 0-6 1.57-6 4v2h8v-2c0-1.3.61-2.37 1.56-3.2A8.7 8.7 0 0 0 8 14Z"/></svg></div><div class="metric-copy"><span>Total prospek</span><strong id="statTotal">—</strong><small>tersimpan permanen</small></div></article>
+          <article class="metric-card"><div class="metric-icon amber"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 11H7v-2h4V6h2v7Z"/></svg></div><div class="metric-copy"><span>Belum dihubungi</span><strong id="statPending">—</strong><small>perlu ditindaklanjuti</small></div></article>
+          <article class="metric-card"><div class="metric-icon green"><svg viewBox="0 0 24 24"><path d="m9.55 18.3-5.6-5.6 1.4-1.4 4.2 4.2 9.1-9.1 1.4 1.4-10.5 10.5Z"/></svg></div><div class="metric-copy"><span>Sudah dihubungi</span><strong id="statContacted">—</strong><small id="contactRate">0% dari database</small></div></article>
+          <article class="metric-card"><div class="metric-icon violet"><svg viewBox="0 0 24 24"><path d="M9.5 4a5.5 5.5 0 1 0 3.98 9.3L19.18 19 20 18.18l-5.7-5.7A5.5 5.5 0 0 0 9.5 4Zm0 1.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg></div><div class="metric-copy"><span>Total pencarian</span><strong id="statSearches">—</strong><small>scan tersimpan</small></div></article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel pipeline-panel">
+            <div class="panel-heading"><div><h2>Pipeline outreach</h2><p>Distribusi prospek berdasarkan tahap follow-up.</p></div><a href="#prospects">Lihat semua</a></div>
+            <div id="pipelineChart" class="pipeline-chart"><div class="skeleton chart-skeleton"></div></div>
+          </article>
+          <article class="panel activity-panel" id="history">
+            <div class="panel-heading"><div><h2>Riwayat scan</h2><p>Pencarian terakhir di database ini.</p></div><span class="live-label"><i></i>Live</span></div>
+            <div id="historyList" class="history-list"><div class="skeleton history-skeleton"></div><div class="skeleton history-skeleton"></div></div>
+          </article>
+        </section>
+
+        <section class="panel scanner-panel" id="scanner">
+          <div class="scanner-intro"><span class="section-icon"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.9 12L20 20.1l1.1-1.1-5.1-5.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg></span><div><h2>Scanner Google Maps</h2><p>Cari bisnis tanpa website. Hasil baru ditambahkan tanpa menghapus data lama.</p></div></div>
+          <div class="mode-switch" role="tablist" aria-label="Mode pencarian"><button id="singleTab" class="active" role="tab" aria-selected="true">Pencarian cepat</button><button id="bulkTab" role="tab" aria-selected="false">Scan banyak area</button></div>
+          <form id="singleForm" class="scan-form">
+            <label class="field grow"><span>Kata kunci dan lokasi</span><div class="input-wrap"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.9 12L20 20.1l1.1-1.1-5.1-5.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg><input id="searchQuery" required minlength="2" maxlength="120" placeholder="Contoh: dokter gigi Jakarta Selatan"></div></label>
+            <label class="field limit-field"><span>Maks. hasil</span><input id="maxResults" type="number" min="1" max="200" value="50"></label>
+            <button class="primary-button" id="searchButton" type="submit"><svg viewBox="0 0 24 24"><path d="M9.5 4a5.5 5.5 0 1 0 3.98 9.3L19.18 19 20 18.18l-5.7-5.7A5.5 5.5 0 0 0 9.5 4Z"/></svg>Mulai scan</button>
+          </form>
+          <form id="bulkForm" class="bulk-form" hidden>
+            <div class="bulk-fields"><label class="field"><span>Jenis bisnis <em>satu per baris</em></span><textarea id="bulkNiches" placeholder="dokter gigi&#10;klinik kecantikan"></textarea></label><label class="field"><span>Lokasi <em>satu per baris</em></span><textarea id="bulkLocations" placeholder="Lebak Bulus&#10;Pondok Labu"></textarea></label></div>
+            <div class="bulk-actions"><label class="field limit-field"><span>Hasil per query</span><input id="bulkMaxResults" type="number" min="1" max="100" value="20"></label><div class="query-estimate"><strong id="queryEstimate">0 query</strong><small>Kombinasi niche × lokasi</small></div><button class="primary-button" id="bulkButton" type="submit">Jalankan bulk scan</button></div>
+          </form>
+          <div class="scan-progress" id="scanProgress" hidden>
+            <div class="loader-orbit" aria-hidden="true"><i></i><i></i><div><strong id="progressPercent">0%</strong><span id="progressKind">SCAN</span></div></div>
+            <div class="progress-content">
+              <div class="progress-top"><span><i class="spinner"></i><strong id="progressTitle">Memulai scan...</strong></span><b id="progressElapsed">00:00</b></div>
+              <div class="progress-phases" aria-label="Tahap proses">
+                <span class="active" data-phase="browser"><i>1</i><b id="phaseOne">Siapkan browser</b></span>
+                <span data-phase="maps"><i>2</i><b id="phaseTwo">Baca listing Maps</b></span>
+                <span data-phase="database"><i>3</i><b id="phaseThree">Simpan database</b></span>
+              </div>
+              <div class="progress-track"><i id="progressBar"></i><em></em></div>
+              <p id="progressMessage">Browser scraper sedang disiapkan.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel crosscheck-panel" id="crosscheck">
+          <div class="crosscheck-copy">
+            <span class="crosscheck-orbit" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 3.9 11.7l4.45 4.45 1.3-1.3-4.45-4.45A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm-.8 2v3.3l2.55 1.55.8-1.3-1.85-1.1V8H9.7Z"/></svg></span>
+            <div><p class="eyebrow"><span></span>Qualification layer</p><h2>Digital Presence Crosscheck</h2><p>Cari website resmi lewat search lokal, telusuri profil sosial dan link-in-bio, lalu simpan bukti beserta confidence score.</p></div>
+          </div>
+          <div class="presence-strip" aria-label="Ringkasan crosscheck">
+            <div><span>Menunggu</span><strong id="presencePending">—</strong></div>
+            <div class="hot"><span>No website</span><strong id="presenceConfirmed">—</strong></div>
+            <div class="third-party"><span>Third-party</span><strong id="presenceThirdParty">—</strong></div>
+            <div class="social"><span>Social only</span><strong id="presenceSocial">—</strong></div>
+            <div class="found"><span>Website ketemu</span><strong id="presenceFound">—</strong></div>
+          </div>
+          <div class="crosscheck-actions">
+            <label class="field limit-field"><span>Batch prospek</span><select id="crosscheckLimit"><option value="10">10 prospek</option><option value="25" selected>25 prospek</option><option value="50">50 prospek</option><option value="100">100 prospek</option></select></label>
+            <label class="field limit-field"><span>Scope</span><select id="crosscheckScope"><option value="pending" selected>Pending saja</option><option value="all">Crosscheck ulang semua</option></select></label>
+            <div><small>Provider: <code>{{ search_provider|upper }}</code> langsung dari aplikasi—tanpa API key, Docker, atau service tambahan. Query berjalan bertahap dan di-cache.</small></div>
+            <button class="primary-button crosscheck-button" id="crosscheckButton"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5.05 3.41 9.77 8 11 4.59-1.23 8-5.95 8-11V5l-8-3Zm0 2.15L18 6.4V11c0 3.92-2.5 7.7-6 8.85C8.5 18.7 6 14.92 6 11V6.4l6-2.25Z"/></svg>Crosscheck pending</button>
+          </div>
+        </section>
+
+        <section class="panel prospects-panel" id="prospects">
+          <div class="panel-heading prospects-heading"><div><h2>Database prospek</h2><p><span id="resultCount">0</span> prospek cocok dengan filter saat ini.</p></div><button class="secondary-button" id="refreshButton"><svg viewBox="0 0 24 24"><path d="M18.4 5.6A9 9 0 1 0 21 12h-2a7 7 0 1 1-2-4.9L14 10h7V3l-2.6 2.6Z"/></svg>Refresh</button></div>
+          <div class="filter-bar">
+            <label class="table-search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.9 12L20 20.1l1.1-1.1-5.1-5.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg><input id="filterSearch" type="search" placeholder="Cari di database..."></label>
+            <select id="filterContacted" aria-label="Filter follow-up"><option value="all">Semua follow-up</option><option value="no">Belum dihubungi</option><option value="yes">Sudah dihubungi</option></select>
+            <select id="filterPipeline" aria-label="Filter pipeline"><option value="all">Semua pipeline</option><option value="new">Baru</option><option value="qualified">Qualified</option><option value="first_contact">Kontak pertama</option><option value="audit_sent">Audit dikirim</option><option value="call_scheduled">Call dijadwalkan</option><option value="proposal_sent">Proposal dikirim</option><option value="won">Won</option><option value="lost">Lost</option></select>
+            <select id="filterPresence" aria-label="Filter digital presence"><option value="all">Semua presence</option><option value="PENDING">Belum crosscheck</option><option value="NO_WEBSITE_CONFIRMED">No website confirmed</option><option value="THIRD_PARTY_MENTION">Third-party mention</option><option value="SOCIAL_ONLY">Social only</option><option value="WEBSITE_FOUND_SEARCH">Website via search</option><option value="WEBSITE_FOUND_SOCIAL">Website via social</option><option value="UNCERTAIN">Perlu review</option></select>
+            <select id="sortBy" aria-label="Urutkan prospek"><option value="score">Skor</option><option value="newest">Tanggal ditambahkan</option><option value="name">Nama bisnis</option><option value="phone">Nomor telepon</option><option value="rating">Rating</option><option value="reviews">Jumlah ulasan</option><option value="presence">Digital presence</option><option value="pipeline">Pipeline</option></select>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead><tr>
+                <th><button class="sort-header" data-sort-header="name">Bisnis<i aria-hidden="true"></i></button></th>
+                <th><button class="sort-header" data-sort-header="phone">Kontak<i aria-hidden="true"></i></button></th>
+                <th><button class="sort-header" data-sort-header="rating">Performa<i aria-hidden="true"></i></button></th>
+                <th><button class="sort-header" data-sort-header="score">Skor<i aria-hidden="true"></i></button></th>
+                <th><button class="sort-header" data-sort-header="presence">Digital presence<i aria-hidden="true"></i></button></th>
+                <th><button class="sort-header" data-sort-header="pipeline">Pipeline<i aria-hidden="true"></i></button></th>
+                <th><button class="sort-header" data-sort-header="newest">Ditambahkan<i aria-hidden="true"></i></button></th>
+                <th><span class="sr-only">Aksi</span></th>
+              </tr></thead>
+              <tbody id="prospectRows"></tbody>
+            </table>
+            <div class="table-state" id="tableState"><div class="skeleton row-skeleton"></div><div class="skeleton row-skeleton"></div><div class="skeleton row-skeleton"></div></div>
+          </div>
+          <footer class="table-footer"><p id="pageSummary">Memuat data...</p><div class="pagination" id="pagination"></div></footer>
+        </section>
+      </main>
     </div>
-    <div class="toast" id="toast"></div>
+  </div>
 
-    <script>
-        let currentPage = 1;
-        let debounceTimer = null;
-        let currentProspects = [];
-        let progressTimer = null;
-        let progressStartedAt = 0;
-        let progressHeartbeat = 0;
-        const ADMIN_TOKEN = {{ admin_token|tojson }};
+  <div class="drawer-overlay" id="drawerOverlay" hidden></div>
+  <aside class="prospect-drawer" id="prospectDrawer" aria-label="Detail prospek" aria-hidden="true" inert>
+    <header><div><span class="drawer-kicker">Detail prospek</span><h2 id="drawerName">—</h2><p id="drawerCategory">—</p></div><button class="icon-button" id="drawerClose" aria-label="Tutup detail"><svg viewBox="0 0 24 24"><path d="m6.7 5.3 5.3 5.3 5.3-5.3 1.4 1.4-5.3 5.3 5.3 5.3-1.4 1.4-5.3-5.3-5.3 5.3-1.4-1.4 5.3-5.3-5.3-5.3 1.4-1.4Z"/></svg></button></header>
+    <div class="drawer-body">
+      <div class="drawer-score"><span>Prospect score</span><strong id="drawerScore">0</strong><div><i id="drawerScoreBar"></i></div></div>
+      <dl class="detail-list"><div><dt>Telepon</dt><dd id="drawerPhone">—</dd></div><div><dt>Alamat</dt><dd id="drawerAddress">—</dd></div><div><dt>Rating</dt><dd id="drawerRating">—</dd></div><div><dt>Query asal</dt><dd id="drawerQuery">—</dd></div></dl>
+      <section class="presence-card">
+        <div class="presence-card-head"><div><span>Digital presence</span><strong id="drawerPresence">Belum crosscheck</strong></div><b id="drawerConfidence">0%</b></div>
+        <a id="drawerWebsite" class="verified-website" target="_blank" rel="noopener noreferrer" hidden></a>
+        <div id="drawerSocials" class="social-links"></div>
+        <div id="drawerEvidence" class="evidence-list"><p>Jalankan crosscheck untuk melihat evidence.</p></div>
+        <button class="secondary-button presence-action" id="drawerCrosscheck">Crosscheck prospek ini</button>
+      </section>
+      <label class="field"><span>Tahap pipeline</span><select id="drawerStatus"><option value="new">Baru</option><option value="qualified">Qualified</option><option value="first_contact">Kontak pertama</option><option value="audit_sent">Audit dikirim</option><option value="call_scheduled">Call dijadwalkan</option><option value="proposal_sent">Proposal dikirim</option><option value="won">Won</option><option value="lost">Lost</option></select></label>
+      <label class="field"><span>Catatan follow-up</span><textarea id="drawerNotes" maxlength="1000" placeholder="Tulis hasil percakapan, kebutuhan klien, atau jadwal follow-up..."></textarea><small class="char-count"><span id="noteCount">0</span>/1000</small></label>
+      <button class="primary-button full-button" id="saveDetailButton">Simpan perubahan</button>
+      <div class="drawer-links"><a id="drawerWa" target="_blank" rel="noopener noreferrer">Buka WhatsApp</a><a id="drawerMaps" target="_blank" rel="noopener noreferrer">Lihat Google Maps</a></div>
+      <button class="contact-toggle" id="drawerContacted">Tandai sudah dihubungi</button>
+      <button class="danger-link" id="deleteButton">Hapus prospek dari database</button>
+    </div>
+  </aside>
 
-        function adminFetch(url, options = {}) {
-            const headers = { ...(options.headers || {}), 'X-Admin-Token': ADMIN_TOKEN };
-            return fetch(url, { ...options, headers });
-        }
-
-        function setMode(mode) {
-            document.getElementById('singleMode').style.display = mode === 'single' ? 'block' : 'none';
-            document.getElementById('bulkMode').style.display = mode === 'bulk' ? 'block' : 'none';
-            document.getElementById('singleTab').classList.toggle('active', mode === 'single');
-            document.getElementById('bulkTab').classList.toggle('active', mode === 'bulk');
-        }
-
-        function debounceSearch() {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => { currentPage = 1; loadProspects(); }, 350);
-        }
-
-        function startProgress({ title, subtitle, logs }) {
-            progressStartedAt = Date.now();
-            progressHeartbeat = 0;
-            document.getElementById('progressTitle').textContent = title;
-            document.getElementById('progressSubtitle').textContent = subtitle;
-            document.getElementById('progressLog').innerHTML = '';
-            setProgressStep('stepLaunch');
-            (logs || []).forEach(addProgressLog);
-            document.getElementById('loading').classList.add('active');
-            updateElapsed();
-            clearInterval(progressTimer);
-            progressTimer = setInterval(() => {
-                updateElapsed();
-                progressHeartbeat += 1;
-                if (progressHeartbeat === 2) setProgressStep('stepMaps');
-                if (progressHeartbeat === 5) setProgressStep('stepExtract');
-                if (progressHeartbeat % 4 === 0) {
-                    addProgressLog('Masih berjalan. Menunggu Google Maps mengembalikan hasil...');
-                }
-            }, 1000);
-        }
-
-        function finishProgress(message) {
-            addProgressLog(message || 'Selesai.');
-            setProgressStep('stepSave');
-            clearInterval(progressTimer);
-            progressTimer = null;
-            setTimeout(() => document.getElementById('loading').classList.remove('active'), 450);
-        }
-
-        function failProgress(message) {
-            addProgressLog(message || 'Proses gagal.');
-            clearInterval(progressTimer);
-            progressTimer = null;
-            setTimeout(() => document.getElementById('loading').classList.remove('active'), 800);
-        }
-
-        function updateElapsed() {
-            const seconds = Math.floor((Date.now() - progressStartedAt) / 1000);
-            const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
-            const ss = String(seconds % 60).padStart(2, '0');
-            document.getElementById('progressElapsed').textContent = `${mm}:${ss}`;
-        }
-
-        function addProgressLog(message) {
-            const log = document.getElementById('progressLog');
-            const row = document.createElement('div');
-            const now = new Date().toLocaleTimeString('id-ID', { hour12: false });
-            row.textContent = `[${now}] ${message}`;
-            log.appendChild(row);
-            log.scrollTop = log.scrollHeight;
-        }
-
-        function setProgressStep(activeId) {
-            ['stepLaunch', 'stepMaps', 'stepExtract', 'stepSave'].forEach(id => {
-                document.getElementById(id).classList.toggle('active', id === activeId);
-            });
-        }
-
-        async function startSearch() {
-            const query = document.getElementById('searchQuery').value.trim();
-            if (!query) return showToast('Isi query pencarian dulu', 'error');
-            const maxResults = document.getElementById('maxResults').value;
-            const btn = document.getElementById('searchBtn');
-            const status = document.getElementById('searchStatus');
-            btn.disabled = true;
-            status.textContent = 'Sedang mencari di Google Maps...';
-            startProgress({
-                title: 'Single scan berjalan',
-                subtitle: query,
-                logs: [
-                    `Query diterima: ${query}`,
-                    `Limit hasil: ${maxResults}`,
-                    'Membuka Chromium headless dan Google Maps search.'
-                ]
-            });
-            try {
-                const resp = await adminFetch(`/api/search?query=${encodeURIComponent(query)}&max_results=${maxResults}`, { method: 'POST' });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.detail || data.error || 'Pencarian gagal');
-                finishProgress(`Selesai. ${data.new_prospects} prospek baru disimpan dari ${data.total_scraped} hasil.`);
-                status.textContent = `${data.new_prospects} prospek baru dari ${data.total_scraped} hasil.`;
-                showToast(`${data.new_prospects} prospek baru ditambahkan`, 'success');
-                currentPage = 1;
-                await Promise.all([loadProspects(), loadStats(), loadHistory()]);
-            } catch (err) {
-                failProgress(`Error: ${err.message}`);
-                status.textContent = 'Error: ' + err.message;
-                showToast('Gagal melakukan pencarian', 'error');
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        async function startBulkSearch() {
-            const niches = linesFrom('bulkNiches');
-            const locations = linesFrom('bulkLocations');
-            if (!niches.length || !locations.length) return showToast('Isi niche dan area dulu', 'error');
-            const maxResults = Math.min(Number(document.getElementById('maxResults').value), 100);
-            const btn = document.getElementById('bulkBtn');
-            const status = document.getElementById('searchStatus');
-            btn.disabled = true;
-            status.textContent = `Menjalankan ${niches.length * locations.length} query wilayah...`;
-            startProgress({
-                title: 'Bulk scan berjalan',
-                subtitle: `${niches.length} niche x ${locations.length} area = ${niches.length * locations.length} query`,
-                logs: [
-                    `Niche: ${niches.slice(0, 4).join(', ')}${niches.length > 4 ? ', ...' : ''}`,
-                    `Area: ${locations.slice(0, 5).join(', ')}${locations.length > 5 ? ', ...' : ''}`,
-                    `Limit per query: ${maxResults}`,
-                    'Request bulk dikirim ke backend. Query diproses berurutan.'
-                ]
-            });
-            try {
-                const resp = await adminFetch('/api/search/bulk', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ niches, locations, max_results_per_query: maxResults })
-                });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.detail || data.error || 'Pencarian massal gagal');
-                const errors = data.summary.filter(item => item.status === 'error').length;
-                finishProgress(`Selesai. ${data.new_prospects} prospek baru dari ${data.queries.length} query${errors ? `, ${errors} query gagal` : ''}.`);
-                status.textContent = `${data.new_prospects} prospek baru dari ${data.queries.length} query${errors ? `, ${errors} gagal` : ''}.`;
-                showToast(`${data.new_prospects} prospek baru ditambahkan`, 'success');
-                currentPage = 1;
-                await Promise.all([loadProspects(), loadStats(), loadHistory()]);
-            } catch (err) {
-                failProgress(`Error: ${err.message}`);
-                status.textContent = 'Error: ' + err.message;
-                showToast('Gagal melakukan bulk scan', 'error');
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        async function loadProspects() {
-            const contacted = document.getElementById('filterContacted').value;
-            const search = document.getElementById('filterSearch').value;
-            const sort = document.getElementById('sortBy').value;
-            try {
-                const resp = await fetch(`/api/prospects?contacted=${contacted}&search=${encodeURIComponent(search)}&sort=${sort}&page=${currentPage}&per_page=20`);
-                const data = await resp.json();
-                renderTable(data.items);
-                renderPagination(data.total, data.page, data.per_page);
-                document.getElementById('resultCount').textContent = `${data.total} prospek`;
-            } catch (err) {
-                console.error(err);
-            }
-        }
-
-        function renderTable(items) {
-            const tbody = document.getElementById('prospectTable');
-            currentProspects = items || [];
-            if (!items || items.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7"><div class="empty"><strong>Belum ada data</strong>Prospek yang cocok akan muncul di sini.</div></td></tr>';
-                return;
-            }
-            tbody.innerHTML = items.map(p => {
-                const stars = p.rating ? '★'.repeat(Math.round(p.rating)) + '☆'.repeat(5 - Math.round(p.rating)) : '-';
-                const reviews = p.reviews ? `(${p.reviews.toLocaleString('id-ID')})` : '';
-                const waLink = safeUrl(p.wa_link, ['https://wa.me/']);
-                const mapsLink = safeUrl(p.maps_url, ['https://www.google.com/maps', 'https://maps.google.com/']);
-                const rowClass = p.contacted ? 'contacted' : '';
-                const contactClass = p.contacted ? 'done' : '';
-                const contactLabel = p.contacted ? 'Done' : 'Mark';
-                return `<tr class="${rowClass}">
-                    <td><div class="biz-name">${esc(p.name)}</div><div class="biz-cat">${esc(p.category || p.search_query || '')}</div></td>
-                    <td><div class="rating"><span class="stars">${stars}</span><span class="count">${p.rating || '-'} ${reviews}</span></div></td>
-                    <td><span class="score-pill">${Number(p.score || 0)}</span></td>
-                    <td class="phone-cell">${esc(p.phone || '-')}</td>
-                    <td>${statusSelect(p)}</td>
-                    <td><div class="biz-addr" title="${esc(p.address || '')}">${esc(p.address || '-')}</div></td>
-                    <td><div class="row-actions">
-                        <a href="${esc(waLink)}" target="_blank" rel="noopener noreferrer" class="link-btn link-wa">WA</a>
-                        <a href="${esc(mapsLink)}" target="_blank" rel="noopener noreferrer" class="link-btn">Maps</a>
-                        <button class="mini-btn" onclick="copyWaTemplate(${p.id})">Copy</button>
-                        <button class="mini-btn contacted-btn ${contactClass}" onclick="toggleContacted(${p.id})">${contactLabel}</button>
-                    </div></td>
-                </tr>`;
-            }).join('');
-        }
-
-        function statusSelect(p) {
-            const statuses = [
-                ['new', 'Baru'],
-                ['qualified', 'Qualified'],
-                ['first_contact', 'Kontak 1'],
-                ['audit_sent', 'Audit dikirim'],
-                ['call_scheduled', 'Call'],
-                ['proposal_sent', 'Proposal'],
-                ['won', 'Won'],
-                ['lost', 'Lost']
-            ];
-            return `<select class="status-select" onchange="updateOutreach(${p.id}, this.value)">
-                ${statuses.map(([value, label]) => `<option value="${value}" ${p.outreach_status === value ? 'selected' : ''}>${label}</option>`).join('')}
-            </select>`;
-        }
-
-        function renderPagination(total, page, perPage) {
-            const div = document.getElementById('pagination');
-            const totalPages = Math.ceil(total / perPage);
-            if (totalPages <= 1) { div.innerHTML = ''; return; }
-            div.innerHTML = `<button ${page <= 1 ? 'disabled' : ''} onclick="goPage(${page - 1})">Prev</button>
-                <span class="page-info">Hal ${page} dari ${totalPages}</span>
-                <button ${page >= totalPages ? 'disabled' : ''} onclick="goPage(${page + 1})">Next</button>`;
-        }
-
-        function goPage(page) {
-            currentPage = page;
-            loadProspects();
-        }
-
-        async function toggleContacted(id) {
-            try {
-                await adminFetch(`/api/prospects/${id}/contacted`, { method: 'PUT' });
-                await Promise.all([loadProspects(), loadStats()]);
-            } catch (err) {
-                showToast('Gagal update status', 'error');
-            }
-        }
-
-        async function updateOutreach(id, outreachStatus) {
-            try {
-                const resp = await adminFetch(`/api/prospects/${id}/outreach`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ outreach_status: outreachStatus })
-                });
-                if (!resp.ok) throw new Error('update failed');
-                showToast('Pipeline diperbarui', 'success');
-                await loadProspects();
-            } catch (err) {
-                showToast('Gagal update pipeline', 'error');
-            }
-        }
-
-        async function copyWaTemplate(id) {
-            const p = currentProspects.find(item => item.id === id);
-            if (!p) return;
-            const area = areaFromAddress(p.address || p.search_query || '');
-            const msg = `Selamat pagi/siang Bapak/Ibu Pemilik ${p.name},\n\nSalam hangat, perkenalkan kami dari tim optimasi digital lokal. Kami baru saja meninjau profil Google Maps Anda di wilayah ${area} dan melihat reputasi bisnis Anda cukup kuat dari ulasan pelanggan.\n\nKami mengidentifikasi peluang agar usaha Anda mendapat lebih banyak kunjungan dari Google Search melalui website resmi yang terhubung dengan profil bisnis. Kami sudah menyiapkan video analisis singkat sekitar 90 detik yang menunjukkan peluang tersebut.\n\nApakah Bapak/Ibu berkenan jika kami kirimkan video analisis gratis tersebut di chat ini?\n\nKonsultasi awal ini bersifat edukatif tanpa komitmen biaya apa pun.`;
-            try {
-                await navigator.clipboard.writeText(msg);
-                showToast('Template WhatsApp disalin', 'success');
-            } catch (err) {
-                showToast('Browser tidak mengizinkan clipboard', 'error');
-            }
-        }
-
-        async function loadStats() {
-            try {
-                const resp = await fetch('/api/stats');
-                const data = await resp.json();
-                document.getElementById('statTotal').textContent = data.total;
-                document.getElementById('statContacted').textContent = data.contacted;
-                document.getElementById('statNotContacted').textContent = data.not_contacted;
-                document.getElementById('statSearches').textContent = data.searches;
-            } catch (err) {
-                console.error(err);
-            }
-        }
-
-        async function loadHistory() {
-            try {
-                const resp = await fetch('/api/history');
-                const data = await resp.json();
-                const div = document.getElementById('historyList');
-                if (!data.items || data.items.length === 0) {
-                    div.innerHTML = '<div class="status-line">Belum ada pencarian.</div>';
-                    return;
-                }
-                div.innerHTML = data.items.map(h =>
-                    `<div class="history-item"><span class="history-q">${esc(h.query)}</span><span class="history-count">${h.results_count}</span></div>`
-                ).join('');
-            } catch (err) {
-                console.error(err);
-            }
-        }
-
-        function fillJakartaSample() {
-            document.getElementById('bulkNiches').value = 'dokter gigi\nklinik kecantikan\nbengkel mobil';
-            document.getElementById('bulkLocations').value = 'Lebak Bulus\nPondok Labu\nCikini\nGondangdia\nPluit';
-        }
-
-        function esc(str) {
-            if (!str) return '';
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
-        }
-
-        function safeUrl(value, prefixes) {
-            if (!value || typeof value !== 'string') return '#';
-            return prefixes.some(prefix => value.startsWith(prefix)) ? value : '#';
-        }
-
-        function linesFrom(id) {
-            return document.getElementById(id).value.split('\n').map(line => line.trim()).filter(Boolean);
-        }
-
-        function areaFromAddress(value) {
-            const parts = value.split(',').map(part => part.trim()).filter(Boolean);
-            return parts.slice(0, 2).join(', ') || 'area sekitar';
-        }
-
-        function showToast(msg, type) {
-            const toast = document.getElementById('toast');
-            toast.textContent = msg;
-            toast.className = `toast ${type} show`;
-            setTimeout(() => toast.classList.remove('show'), 3000);
-        }
-
-        document.getElementById('searchQuery').addEventListener('keydown', e => {
-            if (e.key === 'Enter') startSearch();
-        });
-        loadProspects();
-        loadStats();
-        loadHistory();
-    </script>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <script>window.APP_CONFIG = { adminToken: {{ admin_token|tojson }}, crosscheckConfigured: {{ crosscheck_configured|tojson }}, searchProvider: {{ search_provider|tojson }} };</script>
+  <script src="/static/dashboard.js" defer></script>
 </body>
 </html>

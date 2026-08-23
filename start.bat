@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0"
 echo ========================================
 echo   GMaps Client Finder - Setup
 echo ========================================
@@ -28,6 +29,9 @@ if "%ADMIN_TOKEN%"=="" (
     set ADMIN_TOKEN=change-me
     echo ADMIN_TOKEN belum disetel. Menggunakan default lokal: change-me
 )
+if "%SEARCH_PROVIDER%"=="" set SEARCH_PROVIDER=ddgs
+if /i "%SEARCH_PROVIDER%"=="searxng" set SEARCH_PROVIDER=ddgs
+echo Search provider: %SEARCH_PROVIDER%
 echo ========================================
 echo   Buka browser: http://localhost:8080
 echo ========================================

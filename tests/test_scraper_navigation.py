@@ -77,3 +77,11 @@ Rute"""
     assert parsed["phone"] == "6281234567890"
     assert parsed["rating"] == 4.8
     assert parsed["maps_url"] == "maps-url"
+
+
+def test_third_party_profile_is_not_treated_as_dedicated_website():
+    scraper = GoogleMapsScraper()
+
+    assert scraper.is_dedicated_website("https://example-clinic.id") is True
+    assert scraper.is_dedicated_website("https://instagram.com/example-clinic") is False
+    assert scraper.is_dedicated_website("https://wa.me/628123456789") is False

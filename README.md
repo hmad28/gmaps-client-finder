@@ -12,6 +12,14 @@ Backend berjalan dengan FastAPI, penyimpanan memakai SQLite, dan proses ekstraks
 - Normalisasi nomor telepon Indonesia dan pembuatan link WhatsApp.
 - Skor prospek berdasarkan nomor telepon, alamat, rating, dan jumlah ulasan.
 - Pipeline outreach: `Baru`, `Qualified`, `Kontak 1`, `Audit dikirim`, `Call`, `Proposal`, `Won`, dan `Lost`.
+- Dashboard responsif bergaya TailAdmin dengan dark mode, filter pipeline, drawer detail, dan progress scan bertahap.
+- Setiap prospek langsung disimpan ke SQLite dan ditampilkan di tabel saat ditemukan, tanpa menunggu scan selesai.
+- Scan aktif otomatis disambungkan kembali setelah halaman di-refresh; hasil parsial yang sudah ditemukan tetap aman di database.
+- Digital Presence Crosscheck via DDGS in-process: pencarian website eksternal, social discovery, link-in-bio, identity confidence, dan evidence per prospek tanpa biaya API atau Docker.
+- Query crosscheck berjenjang dengan retry/backoff, throttle, serta cache in-memory agar tidak membombardir upstream search engine.
+- Verifikasi ownership root domain: homepage/contact/about branding, telepon, alamat, JSON-LD, dan relasi sosial dipisahkan dari relevansi halaman hasil pencarian.
+- Status qualification terpisah: `No website confirmed`, `Social only`, `Website found`, dan `Uncertain`.
+- Artikel, media, directory, dan halaman pihak ketiga disimpan sebagai `Third-party mention`, bukan dianggap official website.
 - Template WhatsApp value-first yang bisa disalin dari tabel prospek.
 - Progress console saat scraping agar proses panjang tidak terlihat seperti stuck.
 - Dukungan proxy Playwright melalui environment variable.
@@ -36,10 +44,11 @@ Backend berjalan dengan FastAPI, penyimpanan memakai SQLite, dan proses ekstraks
 ├── scraper.py              # Google Maps scraper berbasis Playwright
 ├── database.py             # Model SQLAlchemy dan migrasi SQLite ringan
 ├── config.py               # Konfigurasi berbasis environment variable
+├── crosscheck.py           # Resolver website/social dan identity scoring
 ├── templates/index.html    # Dashboard web
 ├── tests/                  # Test API dan scraper
 ├── requirements.txt        # Dependency Python
-├── start.bat               # Setup dan startup helper Windows
+├── start.bat               # Setup dan startup aplikasi Windows
 └── README.md
 ```
 
@@ -63,6 +72,8 @@ Atau gunakan helper Windows:
 start.bat
 ```
 
+`start.bat` memasang dependency Python, menyiapkan Chromium, lalu menjalankan dashboard. Search crosscheck berjalan langsung di proses aplikasi; tidak ada service atau port tambahan.
+
 ## Konfigurasi
 
 Konfigurasi dibaca dari environment variable.
@@ -76,14 +87,27 @@ Konfigurasi dibaca dari environment variable.
 | `HEADLESS` | `true` | Mode browser Playwright. |
 | `MAX_SCROLL` | `10` | Batas scroll panel hasil Google Maps. |
 | `PAGE_TIMEOUT` | `30000` | Timeout Playwright dalam milidetik. |
+| `SCRAPE_TIMEOUT` | `180` | Batas total satu query dalam detik agar job tidak berjalan tanpa akhir. |
+| `DETAIL_TIMEOUT` | `2500` | Batas tunggu panel detail tiap listing dalam milidetik. |
 | `PROXY_SERVER` | kosong | Proxy Playwright, contoh `http://p.webshare.io:80`. |
 | `PROXY_USERNAME` | kosong | Username proxy jika provider memakai auth terpisah. |
 | `PROXY_PASSWORD` | kosong | Password proxy jika provider memakai auth terpisah. |
+| `SEARCH_PROVIDER` | `ddgs` | Provider crosscheck: `ddgs` (gratis/in-process) atau `serper` (fallback opsional). |
+| `DDGS_REGION` | `id-id` | Region pencarian untuk hasil Indonesia. |
+| `DDGS_BACKEND` | `auto` | Backend metasearch. `auto` memilih engine yang tersedia. |
+| `DDGS_PROXY` | kosong | Proxy khusus DDGS bila diperlukan. |
+| `SERPER_API_KEY` | kosong | Hanya dibutuhkan bila `SEARCH_PROVIDER=serper`. |
+| `SERPER_ENDPOINT` | `https://google.serper.dev/search` | Endpoint fallback Serper. |
+| `CROSSCHECK_TIMEOUT` | `12` | Timeout request crosscheck dalam detik. |
+| `CROSSCHECK_DELAY` | `0.75` | Jeda minimal antar-request agar tidak menembak upstream terlalu cepat. |
+| `CROSSCHECK_CACHE_TTL` | `86400` | TTL cache query dalam detik selama worker crosscheck hidup. |
+| `CROSSCHECK_MAX_CANDIDATES` | `3` | Maksimum kandidat website yang dicrawl per prospek. |
 
 Contoh menjalankan dengan token sendiri:
 
 ```powershell
 $env:ADMIN_TOKEN="your-secret-token"
+$env:SEARCH_PROVIDER="ddgs"
 python main.py
 ```
 
@@ -105,11 +129,19 @@ Secara default aplikasi hanya bind ke `127.0.0.1`. Jangan gunakan `HOST=0.0.0.0`
 
 1. Pilih mode `Single` untuk query cepat seperti `dokter gigi bekasi`.
 2. Pilih mode `Bulk` untuk kombinasi banyak niche dan area, misalnya `dokter gigi`, `klinik kecantikan`, dan daftar kelurahan.
-3. Jalankan scan dan pantau progress console.
-4. Urutkan tabel berdasarkan `Skor prospek`.
-5. Gunakan tombol `Copy` untuk menyalin template WhatsApp.
-6. Update pipeline outreach per prospek.
-7. Tandai prospek yang sudah dihubungi.
+3. Jalankan scan dan pantau progress console. Prospek yang cocok akan langsung masuk ke database dan tabel.
+4. Buka panel `Digital Presence Crosscheck`, pilih ukuran batch, lalu jalankan crosscheck untuk data pending.
+5. Filter hasil menjadi `No website confirmed`, `Social only`, `Website via search`, atau `Perlu review`.
+6. Buka detail prospek untuk melihat official website, social profile, confidence, dan evidence URL.
+7. Urutkan tabel berdasarkan `Skor prospek`, update pipeline, lalu tandai prospek yang sudah dihubungi.
+
+Crosscheck menjalankan pencarian berjenjang: nama + lokasi, nama + telepon, nama + `website`, social profile, dan link-in-bio. Hasil search hanya dianggap discovery candidate. Aplikasi kemudian membuka root domain serta maksimal dua halaman support (`contact/about`) dan memisahkan relevance score dari ownership score.
+
+Website hanya dinyatakan resmi jika `ownership_score >= 70`, memiliki minimal satu strong ownership signal, dan tidak terkena hard reject. Strong signal mencakup nomor telepon pada homepage/contact, identitas JSON-LD bisnis, kecocokan alamat kuat, atau domain yang berasal dari profil sosial terverifikasi. Domain media/directory, root brand berbeda, serta article-only mention disimpan sebagai `THIRD_PARTY_MENTION`. Kegagalan/timeout provider menghasilkan `UNCERTAIN`; aplikasi hanya memberi status `NO_WEBSITE_CONFIRMED` bila seluruh discovery selesai tanpa error.
+
+Gunakan scope `Crosscheck ulang semua` untuk memproses kembali data completed dari versi algoritma sebelumnya. Scope `Pending saja` hanya mengambil prospek baru atau crosscheck yang pernah gagal.
+
+DDGS berjalan sebagai library Python di worker thread sehingga pencarian tidak memblokir dashboard. Tidak ada daemon, container, atau API key yang harus disiapkan. Search engine upstream tetap dapat melakukan rate-limit; karena itu aplikasi memakai query bertahap, jeda, cache, retry/backoff, dan status `UNCERTAIN` ketika provider sedang diblokir.
 
 ## API Ringkas
 
@@ -124,7 +156,13 @@ Endpoint utama:
 - `GET /` - Dashboard web.
 - `POST /api/search?query=...&max_results=...` - Single search.
 - `POST /api/search/bulk` - Bulk search dari daftar niche dan lokasi.
+- `POST /api/jobs/search` - Mulai single search sebagai background job.
+- `POST /api/jobs/search/bulk` - Mulai bulk search sebagai background job.
+- `POST /api/jobs/crosscheck` - Crosscheck prospek pending atau ID tertentu sebagai background job.
+- `GET /api/jobs/{job_id}` - Progress aktual, tahap, jumlah listing, dan hasil job.
+- `DELETE /api/jobs/{job_id}` - Batalkan job yang masih berjalan.
 - `GET /api/prospects` - List prospek dengan filter, search, sort, dan pagination.
+- `GET /api/prospects/{id}/crosscheck` - Detail hasil crosscheck dan evidence terurut berdasarkan confidence.
 - `PUT /api/prospects/{id}/contacted` - Toggle status sudah dihubungi.
 - `PUT /api/prospects/{id}/outreach` - Update pipeline outreach.
 - `DELETE /api/prospects/{id}` - Hapus prospek.
@@ -154,8 +192,12 @@ Test memakai SQLite temporary agar tidak mengotori `data.db` lokal.
 
 ## Data Lokal
 
-`data.db` berisi data prospek lokal dan tidak ikut commit karena sudah masuk `.gitignore`. File cache Python, cache pytest, dan `.env` juga diabaikan.
+`data.db` berisi data prospek lokal dan tidak ikut commit karena sudah masuk `.gitignore`. Path default database selalu di-resolve ke folder proyek, jadi data yang sama tetap digunakan meskipun aplikasi dijalankan dari working directory berbeda. File cache Python, cache pytest, dan `.env` juga diabaikan.
 
 ## Catatan Compliance
 
 Pastikan penggunaan Google Maps, WhatsApp, dan data kontak mematuhi terms masing-masing platform serta hukum privasi yang berlaku. Gunakan pendekatan value-first, hormati opt-out, dan hindari spam atau pengiriman massal yang tidak relevan.
+
+## Referensi Reliability
+
+Implementasi scraper tetap ditulis untuk arsitektur Python/Playwright proyek ini. Strategi job lifecycle, bounded scrolling, multi-signal completion, selector fallback, dan deduplikasi diinformasikan oleh proyek open-source [MapReach AI Lead Finder](https://github.com/sahilchavan751/Lead-finder-extension), [GhostMap](https://github.com/uppifyagency/ghostmap), [GeoLeadScraper](https://github.com/ozhehkovski/geoleadscraper), dan [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper).
