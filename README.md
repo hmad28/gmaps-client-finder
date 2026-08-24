@@ -81,6 +81,10 @@ Konfigurasi dibaca dari environment variable.
 | Variable | Default | Keterangan |
 | --- | --- | --- |
 | `ADMIN_TOKEN` | `change-me` | Token untuk endpoint mutasi dan scraping. Ganti sebelum dipakai serius. |
+| `ACCESS_PASSCODE` | kosong | Passcode bersama untuk membuka dashboard. Jika kosong, halaman login dinonaktifkan. |
+| `SESSION_SECRET` | mengikuti `ADMIN_TOKEN` | Secret penandatangan session cookie. Gunakan nilai acak yang berbeda di production. |
+| `ACCESS_SESSION_HOURS` | `12` | Durasi login tim sebelum diminta memasukkan passcode lagi. |
+| `ACCESS_COOKIE_SECURE` | `false` | Set `true` saat aplikasi hanya dilayani melalui HTTPS. |
 | `DB_PATH` | `data.db` | Lokasi SQLite database lokal. |
 | `HOST` | `127.0.0.1` | Host Uvicorn. Default aman untuk lokal. |
 | `PORT` | `8080` | Port aplikasi. |

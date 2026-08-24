@@ -1,10 +1,13 @@
 import asyncio
+import hashlib
+import hmac
 import json
+import time
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import Body, Depends, FastAPI, Form, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import asc, case, desc, func, insert
@@ -22,6 +25,69 @@ init_db()
 
 search_jobs = {}
 search_tasks = {}
+login_failures = {}
+
+SESSION_COOKIE = "gmaps_access"
+LOGIN_WINDOW_SECONDS = 10 * 60
+LOGIN_MAX_FAILURES = 5
+
+
+def _session_signature(issued_at: str):
+    return hmac.new(
+        config.SESSION_SECRET.encode("utf-8"),
+        issued_at.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _new_session_token():
+    issued_at = str(int(time.time()))
+    return f"{issued_at}.{_session_signature(issued_at)}"
+
+
+def _has_valid_session(request: Request):
+    token = request.cookies.get(SESSION_COOKIE, "")
+    try:
+        issued_at, signature = token.split(".", 1)
+        timestamp = int(issued_at)
+    except (TypeError, ValueError):
+        return False
+    age = int(time.time()) - timestamp
+    max_age = config.ACCESS_SESSION_HOURS * 3600
+    return -300 <= age <= max_age and hmac.compare_digest(signature, _session_signature(issued_at))
+
+
+def _request_ip(request: Request):
+    forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "").split(",")[0]
+    return forwarded.strip() or (request.client.host if request.client else "unknown")
+
+
+def _recent_login_failures(request: Request):
+    now = time.monotonic()
+    ip = _request_ip(request)
+    recent = [stamp for stamp in login_failures.get(ip, []) if now - stamp < LOGIN_WINDOW_SECONDS]
+    if recent:
+        login_failures[ip] = recent
+    else:
+        login_failures.pop(ip, None)
+    return ip, recent
+
+
+@app.middleware("http")
+async def require_team_session(request: Request, call_next):
+    if not config.ACCESS_PASSCODE:
+        return await call_next(request)
+    path = request.url.path
+    if path == "/login" or path.startswith("/static/"):
+        return await call_next(request)
+    admin_header = request.headers.get("x-admin-token", "")
+    if _has_valid_session(request) or (
+        config.ADMIN_TOKEN and hmac.compare_digest(admin_header, config.ADMIN_TOKEN)
+    ):
+        return await call_next(request)
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "team authentication required"}, status_code=401)
+    return RedirectResponse(url=f"/login?next={path}", status_code=303)
 
 
 def get_db():
@@ -442,6 +508,58 @@ async def _run_crosscheck_job(job_id, prospect_ids):
         _update_job(job_id, status="cancelled", message="Crosscheck dibatalkan; hasil yang sudah selesai tetap tersimpan.")
     except Exception as exc:
         _update_job(job_id, status="failed", message=str(exc), error=str(exc))
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request, next: str = Query(default="/")):
+    if not config.ACCESS_PASSCODE or _has_valid_session(request):
+        destination = next if next.startswith("/") and not next.startswith("//") else "/"
+        return RedirectResponse(destination, status_code=303)
+    return templates.TemplateResponse(request, "login.html", {"error": None, "next": next})
+
+
+@app.post("/login", response_class=HTMLResponse)
+async def login(request: Request, passcode: str = Form(...), next: str = Form(default="/")):
+    if not config.ACCESS_PASSCODE:
+        return RedirectResponse("/", status_code=303)
+    ip, failures = _recent_login_failures(request)
+    if len(failures) >= LOGIN_MAX_FAILURES:
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {"error": "Terlalu banyak percobaan. Coba lagi dalam beberapa menit.", "next": next},
+            status_code=429,
+        )
+    if not hmac.compare_digest(passcode, config.ACCESS_PASSCODE):
+        if len(login_failures) > 2000:
+            login_failures.clear()
+        login_failures.setdefault(ip, []).append(time.monotonic())
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {"error": "Passcode tidak cocok. Periksa lalu coba lagi.", "next": next},
+            status_code=401,
+        )
+    login_failures.pop(ip, None)
+    destination = next if next.startswith("/") and not next.startswith("//") else "/"
+    response = RedirectResponse(destination, status_code=303)
+    response.set_cookie(
+        SESSION_COOKIE,
+        _new_session_token(),
+        max_age=config.ACCESS_SESSION_HOURS * 3600,
+        httponly=True,
+        secure=config.ACCESS_COOKIE_SECURE,
+        samesite="strict",
+        path="/",
+    )
+    return response
+
+
+@app.post("/logout")
+async def logout():
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie(SESSION_COOKIE, path="/", samesite="strict")
+    return response
 
 
 @app.get("/", response_class=HTMLResponse)

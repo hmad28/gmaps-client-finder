@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Akses tim GMaps Client Finder.">
+  <meta name="theme-color" content="#08111f">
+  <title>Akses Tim — GMaps Client Finder</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/login.css">
+</head>
+<body>
+  <main class="access-shell">
+    <section class="signal-panel" aria-label="GMaps Client Finder">
+      <div class="signal-grid" aria-hidden="true"></div>
+      <header class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2.75a7.25 7.25 0 0 0-7.25 7.25c0 5.55 6.45 10.72 6.72 10.94a.84.84 0 0 0 1.06 0c.27-.22 6.72-5.39 6.72-10.94A7.25 7.25 0 0 0 12 2.75Zm0 10.1A2.85 2.85 0 1 1 12 7a2.85 2.85 0 0 1 0 5.7Z"/></svg>
+        </span>
+        <span><strong>Lead<span>Maps</span></strong><small>Private prospect desk</small></span>
+      </header>
+
+      <div class="signal-copy">
+        <p class="system-label"><i></i> Internal workspace</p>
+        <h1>Prospek lokal,<br><em>satu meja kerja.</em></h1>
+        <p>Scanner Maps, qualification layer, dan pipeline outreach untuk tim Solivate.</p>
+      </div>
+
+      <div class="coordinate-card" aria-hidden="true">
+        <span>NODE / JKT-01</span>
+        <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <b>ONLINE</b>
+      </div>
+    </section>
+
+    <section class="access-panel">
+      <div class="access-card">
+        <div class="lock-orbit" aria-hidden="true">
+          <i></i>
+          <svg viewBox="0 0 24 24"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm3 9.72V18h-2v-1.28a2 2 0 1 1 2 0Z"/></svg>
+        </div>
+        <p class="access-kicker">Restricted access</p>
+        <h2>Masukkan passcode tim</h2>
+        <p class="access-intro">Satu langkah sebelum masuk ke dashboard operasional.</p>
+
+        <form method="post" action="/login" class="passcode-form">
+          <input type="hidden" name="next" value="{{ next }}">
+          <label for="passcode">Passcode</label>
+          <div class="passcode-field{% if error %} invalid{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Z"/></svg>
+            <input id="passcode" name="passcode" type="password" required autofocus autocomplete="current-password" placeholder="••••••••••••" aria-describedby="loginHint{% if error %} loginError{% endif %}">
+            <button type="button" id="togglePasscode" aria-label="Tampilkan passcode">
+              <svg viewBox="0 0 24 24"><path d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
+            </button>
+          </div>
+          {% if error %}<p class="form-error" id="loginError" role="alert"><i></i>{{ error }}</p>{% endif %}
+          <button class="access-button" type="submit"><span>Buka workspace</span><svg viewBox="0 0 24 24"><path d="m13 5-1.4 1.4 4.6 4.6H4v2h12.2l-4.6 4.6L13 19l7-7-7-7Z"/></svg></button>
+          <p class="login-hint" id="loginHint"><span></span> Session terenkripsi · aktif 12 jam</p>
+        </form>
+      </div>
+      <footer><span>GMAPS CLIENT FINDER</span><b>PRIVATE / 2026</b></footer>
+    </section>
+  </main>
+  <script>
+    const toggle = document.getElementById('togglePasscode');
+    const input = document.getElementById('passcode');
+    toggle.addEventListener('click', () => {
+      const visible = input.type === 'text';
+      input.type = visible ? 'password' : 'text';
+      toggle.setAttribute('aria-label', visible ? 'Tampilkan passcode' : 'Sembunyikan passcode');
+      input.focus();
+    });
+  </script>
+</body>
+</html>

@@ -17,6 +17,9 @@ if str(ROOT) not in sys.path:
 def isolated_db(monkeypatch, tmp_path):
     monkeypatch.setenv("ADMIN_TOKEN", "test-token")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.delenv("ACCESS_PASSCODE", raising=False)
+    monkeypatch.delenv("SESSION_SECRET", raising=False)
+    monkeypatch.delenv("ACCESS_COOKIE_SECURE", raising=False)
 
 
 def load_app(monkeypatch):
@@ -55,6 +58,54 @@ def test_index_renders(monkeypatch):
     assert "GMaps Client Finder" in response.text
     assert "DDGS" in response.text
     assert "crosscheckConfigured: true" in response.text
+
+
+def test_team_passcode_protects_dashboard_and_api(monkeypatch):
+    monkeypatch.setenv("ACCESS_PASSCODE", "solivate-only")
+    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    main = load_app(monkeypatch)
+    client = TestClient(main.app)
+
+    dashboard = client.get("/", follow_redirects=False)
+    api = client.get("/api/stats")
+    login_page = client.get("/login")
+
+    assert dashboard.status_code == 303
+    assert dashboard.headers["location"] == "/login?next=/"
+    assert api.status_code == 401
+    assert login_page.status_code == 200
+    assert "Masukkan passcode tim" in login_page.text
+    assert 'name="passcode"' in login_page.text
+
+
+def test_team_passcode_creates_and_clears_secure_session(monkeypatch):
+    monkeypatch.setenv("ACCESS_PASSCODE", "solivate-only")
+    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    main = load_app(monkeypatch)
+    client = TestClient(main.app)
+
+    rejected = client.post(
+        "/login",
+        data={"passcode": "wrong", "next": "/"},
+        follow_redirects=False,
+    )
+    accepted = client.post(
+        "/login",
+        data={"passcode": "solivate-only", "next": "/"},
+        follow_redirects=False,
+    )
+
+    assert rejected.status_code == 401
+    assert "Passcode tidak cocok" in rejected.text
+    assert accepted.status_code == 303
+    assert accepted.headers["location"] == "/"
+    assert "httponly" in accepted.headers["set-cookie"].lower()
+    assert "samesite=strict" in accepted.headers["set-cookie"].lower()
+    assert client.get("/").status_code == 200
+
+    logged_out = client.post("/logout", follow_redirects=False)
+    assert logged_out.status_code == 303
+    assert client.get("/", follow_redirects=False).status_code == 303
 
 
 def test_search_rejects_excessive_max_results(monkeypatch):
